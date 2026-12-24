@@ -14,6 +14,7 @@ import { rulesView } from './views/rules.js';
 import { settingsView } from './views/settings.js';
 import { setupView, join, inSetup, cancelSetup } from './views/setup.js';
 import { sectionView, welcomeView, askWhich } from './views/section.js';
+import { leave, arrive } from './move.js';
 import { startCloud, cleanCode, account } from './cloud.js';
 
 const app = document.getElementById('app');
@@ -36,6 +37,7 @@ function shell(page, content) {
 let shown = null;
 function draw(moved) {
   let [page = '', arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
+  if (page === 'move') { arrive(arg).then(said => { history.replaceState(null, '', '#/'); draw(true); toast(said); }); return; }
   if (page === 'join') { join(arg).then(ok => { history.replaceState(null, '', ok ? '#/setup' : '#/'); draw(true); }); return; }
   const invited = !state && page === 'section' && cleanCode(arg);
   if (invited) { shown = null; document.documentElement.dataset.dept = 'IUT'; fill(app, welcomeView(arg)); document.title = 'Join your section | IUT Academic Tracker'; return; }
@@ -48,12 +50,12 @@ function draw(moved) {
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
   if (same) { scrollTo(0, y); if (focus) document.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else { scrollTo(0, 0); }
 }
-load(); onDraw(draw); follow(() => draw());
+load(); const gone = leave(); onDraw(draw); follow(() => draw());
 addEventListener('hashchange', () => draw(true));
 addEventListener('saved', () => { if (saveFailed()) toast('This browser is not letting the tracker save. Leave private browsing or free some space.'); });
 let last = today(); document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== last) { last = today(); draw(); } });
 draw(true);
 // The account answers in its own time: do not redraw over an open dialog or something being typed.
 const calm = () => { const f = document.activeElement; if (document.querySelector('dialog[open]') || (f && f.matches('main input:not([type=checkbox]), main textarea, main select'))) return; if (!inSetup()) draw(); };
-startCloud(calm, askWhich);
+gone.then(left => { if (!left) startCloud(calm, askWhich); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

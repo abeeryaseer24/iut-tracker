@@ -2,7 +2,7 @@
 
 Attendance, marks and CGPA for students of the Islamic University of Technology, Gazipur.
 
-**Open it: https://abeeryaseer24.github.io/iut-tracker/**
+**Open it: https://iut-tracker.web.app/**
 
 It runs in the browser on any phone or computer, works without an account, works offline after the first visit, and can be installed to the home screen.
 
@@ -38,7 +38,10 @@ Plain HTML, CSS and JavaScript modules, with no build step. The one library is G
 ```
 npm start    # http://localhost:8080
 npm test
+npx firebase-tools deploy    # the site and the database rules
 ```
+
+The site is served from Firebase Hosting. The old GitHub Pages address sends visitors there and carries their record along (`src/move.js`).
 
 After a change, raise `VERSION` in `sw.js` so installed copies refresh.
 
