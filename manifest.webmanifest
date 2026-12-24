@@ -1,0 +1,11 @@
+{
+  "name": "IUT Academic Tracker", "short_name": "IUT Tracker", "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "description": "Attendance, marks and CGPA for students of the Islamic University of Technology.",
+  "lang": "en", "background_color": "#ffffff", "theme_color": "#004b49", "categories": ["education"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Courses", "url": "./#/courses" }, { "name": "CGPA", "url": "./#/cgpa" }]
+}

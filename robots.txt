@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://abeeryaseer24.github.io/iut-tracker/sitemap.xml

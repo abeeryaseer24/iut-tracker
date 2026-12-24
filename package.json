@@ -1,0 +1,9 @@
+{
+  "name": "iut-tracker",
+  "version": "1.0.0",
+  "description": "Attendance, marks and CGPA tracker for students of the Islamic University of Technology",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "start": "node tools/serve.js", "test": "node --test" }
+}
