@@ -119,6 +119,8 @@ export async function joinSection(code) { await lib(); const d = await fetchSect
 export function leaveSection() { delete state.section; section = null; put(SECTION, null); applySection(state, []); save(); tell(); }
 export async function closeSection() { await lib(); await F.deleteDoc(F.doc(db, 'sections', section.code)); leaveSection(); }
 export const noteId = uid;
+// Only the person who runs the tracker can read these, in the Firebase console.
+export async function sendReport(text, page) { await lib(); await F.setDoc(F.doc(db, 'reports', newCode() + newCode()), { uid: auth.currentUser.uid, text, page, browser: navigator.userAgent.slice(0, 250), at: F.serverTimestamp() }); }
 
 // ---- Start ------------------------------------------------------------------
 export function startCloud(draw, ask) {

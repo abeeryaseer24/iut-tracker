@@ -9,13 +9,14 @@ It runs in the browser on any phone or computer, works without an account, works
 ## What it does
 
 - **Attendance.** Mark each class present, late, absent or not held. Every course shows its percentage, how many classes you can still miss, and the best you can finish on. Hardware and software parts of a lab are counted apart and marked together.
+- **Catching up.** Forgot to mark for a week? Every unmarked class is on one page, set to present; change the few that were not and save.
 - **Time off.** Pick the days you want to be away and see what they cost in each course.
 - **Marks.** Enter quizzes, assignments and the mid, and see what each grade needs from the marks that are left.
 - **CGPA.** Projected GPA and CGPA, past semesters, and the GPA needed to reach a target.
 - **Dates.** The academic calendar, your weekly routine, quizzes and deadlines, with reminders you can put in your phone's calendar.
 - **Accounts, if you want one.** Sign in with Google to keep your record safe and use it on several devices. Changes made on two devices are brought together.
-- **Sections.** The CR marks a class as not held, adds an extra class or posts a quiz date once, and it reaches everyone in the section. Each student can still correct their own record.
 - **Sharing.** Send your section the course list and routine as a link. It never contains names, attendance or marks.
+- **Section updates, optional.** If a CR wants to, they can call off a class or post a quiz date once for everyone. The tracker does not depend on it, and each student can correct their own record.
 
 Course lists are built in for EEE, CSE, CEE, IPE and BTM. ME, SWE and TVE students add their own courses.
 
@@ -29,7 +30,7 @@ This is a student project, not an official IUT service. The official record is i
 
 Without an account, everything is stored in your own browser and nothing is sent to a server. Download a backup from Settings before clearing browser data or changing phones.
 
-Signed in, a copy of your record is kept in Google's Firebase (Firestore, Mumbai). The [database rules](firestore.rules) let only your own account read it: not your CR, not your classmates. Whoever runs the project could reach it through the Firebase console. A section holds the routine, changed classes and dates, never anyone's attendance or marks. You can delete your account and its copy in Settings.
+Signed in, a copy of your record is kept in Google's Firebase (Firestore, Mumbai). The [database rules](firestore.rules) let only your own account read it: not your CR, not your classmates. Whoever runs the project could reach it through the Firebase console. A section holds the routine, changed classes and dates, never anyone's attendance or marks. You can delete your account and its copy in Settings. A problem report holds what you wrote, your account's ID, the page and your browser's name; only the person who runs the project can read it.
 
 ## Development
 

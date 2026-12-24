@@ -28,5 +28,15 @@ service cloud.firestore {
       allow update: if me() && resource.data.owner == request.auth.uid && request.resource.data.owner == resource.data.owner && shape();
       allow delete: if me() && resource.data.owner == request.auth.uid;
     }
+
+    // Problem reports: students can send one, and only the project's owner can read them, in the console.
+    match /reports/{id} {
+      allow create: if me() && id.matches('^[a-z2-9]{20}$') && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'page', 'browser', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1500
+        && request.resource.data.page is string && request.resource.data.page.size() <= 20
+        && request.resource.data.browser is string && request.resource.data.browser.size() <= 250
+        && request.resource.data.at == request.time;
+    }
   }
 }

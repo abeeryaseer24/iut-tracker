@@ -47,8 +47,6 @@ export function notices() {
   }
   const unset = state.courses.filter(c => c.parts.some(p => p.perWeek > 0 && !p.days.length));
   if (unset.length) out.push([3.5, '', unset.length === state.courses.length ? 'Set your class days' : `${plural(unset.length, 'course')} without class days`, 'Put in your routine once and each day’s classes appear here by themselves.', 'routine']);
-  const late = K.unmarked(state, K.addDays(now, -1));
-  if (late.length) out.push([3, 'warn', `${plural(late.length, 'class', 'classes')} not marked`, `The earliest is ${K.longDate(late[0].date)}.`, () => showDay(late[0].date)]);
   if (account.problem.startsWith('You have been')) out.push([1.5, 'warn', 'You are signed out', 'Sign in again in Settings to keep saving to your account.', 'settings']);
   for (const d of sectionDates().slice(0, 4)) { const n = K.daysBetween(now, d.date); out.push([2.6, n < 3 ? 'warn' : '', d.name, `${K.longDate(d.date)}${n > 0 ? `, in ${plural(n, 'day')}` : ', today'}. From your CR.`, 'section']); }
   if (section && state.section) for (const e of sectionExtras(state, section.notes).filter(e => e.date >= K.addDays(now, -7) && e.date !== now)) out.push([2.7, 'warn', `${codeOf(e.course)}: extra class`, `${K.longDate(e.date)}. Mark it when it has been held.`, () => showDay(e.date)]);
@@ -75,6 +73,7 @@ export function todayView() {
   const list = [...planned, ...extra], open = planned.filter(p => !p.record).length;
   const status = brk ? brk.name : hol ? `${hol.name}, no classes` : date < T.start ? `Classes start on ${K.longDate(T.start)}` : date > T.end ? 'Classes have ended' : `Class week ${week} of ${T.weeks}`;
   const next = !list.length && state.courses.length ? K.nextClasses(state, date) : null;
+  const behind = date === now ? K.unmarked(state, K.addDays(now, -1)).length : 0;
   const mine = hol && !K.TERMS.some(t => t.holidays.some(x => x.date === hol.date));
   return [
     h('section', { class: 'hero' },
@@ -82,6 +81,7 @@ export function todayView() {
         h('h1', null, K.longDate(date)), h('p', null, date === now ? `Today. ${status}` : status))),
     h('div', { class: 'cols' },
       h('section', null,
+        behind > 0 && h('p', { class: 'behind' }, h('span', null, `${plural(behind, 'earlier class is', 'earlier classes are')} not marked.`), h('a', { class: 'btn plain', href: '#/catchup' }, 'Catch up')),
         h('h2', null, 'Classes'),
         date > now && list.length > 0 && h('p', { class: 'muted' }, 'This day has not come yet. Mark it only if you already know, for example a class called off in advance.'),
         list.length > 0 && h('ul', { class: 'klasses' }, list.map(row)),
