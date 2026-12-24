@@ -18,7 +18,7 @@ It runs in the browser on any phone or computer, works without an account, works
 - **Sharing.** Send your section the course list and routine as a link. It never contains names, attendance or marks.
 - **Section updates, optional.** If a CR wants to, they can call off a class or post a quiz date once for everyone. The tracker does not depend on it, and each student can correct their own record.
 
-Course lists are built in for EEE, CSE, CEE, IPE and BTM. ME, SWE and TVE students add their own courses.
+Course lists are built in for every department, from the curricula IUT publishes: EEE, ME, IPE, CSE, SWE, CEE, BTM, and the three-year BSc in Technical Education (TVE), where students also tick their specialization courses. Curricula change, so anyone on an older one can edit what is filled in.
 
 ## Rules it follows
 

@@ -42,7 +42,7 @@ small { font-size: 15px; } .muted, .hint, .key, .source { color: var(--soft); } 
 .t-due { background: var(--deep); color: #fff; }
 
 body:has(.setup)::before { background-position: 20% center; }
-.years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .years > div { display: grid; gap: 8px; } .years span { font-weight: 600; } .years button { min-height: 54px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--field); font-size: 19px; font-weight: 600; } .years [aria-pressed=true] { background: var(--deep); border-color: var(--deep); color: #fff; }
+.years { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 12px; } .years > div { display: grid; gap: 8px; } .years span { font-weight: 600; } .years button { min-height: 54px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--field); font-size: 19px; font-weight: 600; } .years [aria-pressed=true] { background: var(--deep); border-color: var(--deep); color: #fff; }
 .dates-box { border: 1px solid var(--line); border-radius: var(--r); background: var(--faint); } .dates-box summary { padding: 13px 16px; cursor: pointer; } .dates-box summary b { margin-right: 10px; font-weight: 600; } .dates-box summary span { color: var(--soft); } .dates-box .term { padding: 4px 16px 18px; }
 .week section { padding-top: 6px; } .week h2 { margin-top: 0; font-size: 20px; } .week h2 span { display: block; font-size: 16.5px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 /* The frame: a coloured sidebar on wide screens, a top bar and bottom tabs on phones */
@@ -168,4 +168,5 @@ html[data-theme=dark][data-dept=EEE] { --link: #ffd75c; }
 [data-theme=dark] :focus-visible { outline-color: var(--link); } [data-theme=dark] .btn:not(.plain, .danger, :disabled) { border-color: color-mix(in srgb, var(--head) 72%, #fff); } [data-theme=dark] .btn:not(.plain, .danger, :disabled):hover { background: color-mix(in srgb, var(--head) 88%, #fff); }
 [data-theme=dark] input[type=checkbox], [data-theme=dark] input[type=range] { accent-color: var(--link); } [data-theme=dark] .icon-btn:hover { background: rgba(255, 255, 255, .1); }
 [data-theme=dark] #toast { background: #eceff0; color: #1d2327; } [data-theme=dark] #toast button { color: #6b4a00; } [data-theme=dark] .cell.off { background: rgba(255, 255, 255, .13); } [data-theme=dark] .cell.exam { background: color-mix(in srgb, var(--head) 20%, var(--field)); }
+.spec { margin-top: 22px; } .spec .seg { margin-top: 8px; }
 textarea { resize: vertical; min-height: 110px; } footer .link { font-size: inherit; padding: 0; }

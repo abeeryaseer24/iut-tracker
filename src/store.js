@@ -16,6 +16,10 @@ export const DEPTS = {
   TVE: { name: 'Technical and Vocational Education', title: 'Department of Technical and Vocational Education' },
 };
 
+// The technical education degree runs three years and is taken with one engineering department.
+export const semestersOf = dept => dept === 'TVE' ? 6 : 8;
+export const SPECS = [['ME', 'Mechanical'], ['EEE', 'Electrical'], ['CSE', 'Computer']];
+export const cleanSpec = (dept, spec) => dept === 'TVE' && SPECS.some(([k]) => k === spec) ? { spec } : {};
 export const isDept = d => typeof d === 'string' && Object.hasOwn(DEPTS, d);
 const isGrade = g => typeof g === 'string' && Object.hasOwn(POINTS, g);
 const num = (v, lo, hi, or) => { const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
@@ -65,7 +69,7 @@ export function clean(s) {
   if (!s || typeof s !== 'object' || !isDept(s.profile?.dept)) return null;
   const courses = list(s.courses, 40).map(cleanCourse), known = new Set(courses.flatMap(c => c.parts.map(p => `${c.id}/${p.id}`)));
   const seen = new Set();
-  return { v: 1, profile: { name: text(s.profile.name, 40), dept: s.profile.dept, semester: int(s.profile.semester, 1, 8, 1) }, term: cleanTerm(s.term), rules: cleanRules(s.rules), since: validDate(s.since) ? s.since : cleanTerm(s.term).start, courses,
+  return { v: 1, profile: { name: text(s.profile.name, 40), dept: s.profile.dept, semester: int(s.profile.semester, 1, semestersOf(s.profile.dept), 1), ...cleanSpec(s.profile.dept, s.profile.spec) }, term: cleanTerm(s.term), rules: cleanRules(s.rules), since: validDate(s.since) ? s.since : cleanTerm(s.term).start, courses,
     log: list(s.log, 5000).filter(r => validDate(r.date) && STATUS.includes(r.status) && known.has(`${r.course}/${r.part}`) && typeof r.id === 'string' && r.id.length < 90 && !seen.has(r.id) && seen.add(r.id)).map(r => ({ id: r.id, date: r.date, course: r.course, part: r.part, status: r.status, count: int(r.count, 1, 4, 1), ...(r.extra && { extra: true }), ...(r.by === 'cr' && { by: 'cr' }) })),
     tasks: list(s.tasks, 200).filter(t => validDate(t.date)).map(t => ({ id: id(t.id), date: t.date, kind: TASKS.includes(t.kind) ? t.kind : 'Other', title: text(t.title, 60), course: courses.some(c => c.id === t.course) ? t.course : '', done: t.done === true })),
     past: list(s.past, 12).map(cleanPast), target: num(s.target, 0, 4, ''), saved: num(s.saved, 0, 1e14, 0), ...(/^[a-z2-9]{10}$/.test(s.section) && { section: s.section }) };

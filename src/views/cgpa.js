@@ -2,14 +2,14 @@ import { state, uid, save } from '../store.js';
 import { h, fill, number, select, fix, plural, dialog } from '../ui.js';
 import { act, forecast, refresh } from '../app.js';
 import { GRADES, gpa, semesterGpa, cgpa, neededGpa, standingClass } from '../calc.js';
-import { TOTALS, PLAN } from '../catalog.js';
+import { TOTALS, planFor } from '../catalog.js';
 
 const two = n => n == null ? '–' : (Math.floor(n * 100 + 1e-6) / 100).toFixed(2);
 const grades = [['', '–'], ...GRADES.map(([g]) => [g, g])];
 
 // A past semester entered course by course. The GPA is worked out from the grades.
 function semesterCourses(s, n) {
-  if (!s.courses) { const plan = PLAN[state.profile.dept]?.[n]; s.courses = (plan || []).map(([code, title, , credit]) => ({ code, title, credit, grade: '' })); if (!s.courses.length) s.courses = Array.from({ length: 6 }, () => ({ code: '', title: '', credit: 3, grade: '' })); }
+  if (!s.courses) { s.courses = planFor(state.profile.dept, n + 1, state.profile.spec).map(({ row: [code, title, , credit] }) => ({ code, title, credit, grade: '' })); if (!s.courses.length) s.courses = Array.from({ length: 6 }, () => ({ code: '', title: '', credit: 3, grade: '' })); }
   const body = h('div'), out = h('p', { class: 'result' }), tell = () => { const g = semesterGpa(s); fill(out, h('b', null, two(g.gpa)), ` over ${fix(g.credits, 2)} credits`); };
   const draw = () => { fill(body, h('table', { class: 'grid sem' }, h('thead', null, h('tr', null, ['Course', 'Credit', 'Grade', ''].map(t => h('th', { scope: 'col' }, t)))), h('tbody', null, s.courses.map((c, i) => h('tr', null, h('td', null, h('input', { type: 'text', value: [c.code, c.title].filter(Boolean).join(' '), 'aria-label': 'Course', oninput: e => { c.code = ''; c.title = e.target.value; } })), h('td', null, number(c.credit, v => { c.credit = Number(v) || 0; tell(); }, { 'aria-label': 'Credits' })), h('td', null, select(c.grade, grades, v => { c.grade = v; tell(); }, { 'aria-label': 'Grade' })), h('td', null, h('button', { type: 'button', class: 'link', onclick: () => { s.courses.splice(i, 1); draw(); } }, 'Remove')))))), h('button', { type: 'button', class: 'link', onclick: () => { s.courses.push({ code: '', title: '', credit: 3, grade: '' }); draw(); } }, 'Add a course')); tell(); }; draw();
   dialog(s.name, [body, out], [['Use only the total', () => act(null, () => { const g = semesterGpa(s); s.credits = g.credits || s.credits; s.gpa = g.gpa == null ? s.gpa : Number(g.gpa.toFixed(4)); delete s.courses; }), 'plain'], ['Save grades', () => { if (!semesterGpa(s).credits) delete s.courses; save(); refresh(); }]]).addEventListener('close', () => { if (s.courses && !semesterGpa(s).credits) delete s.courses; save(); refresh(); });

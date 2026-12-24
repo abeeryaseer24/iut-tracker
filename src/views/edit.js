@@ -3,7 +3,7 @@ import { h, fill, field, select, number, stepper, confirmBox, fix, plural } from
 import { act, go } from '../app.js';
 import { planned, SCHEMES, theoryScheme } from '../calc.js';
 import { DAYS, WEEK, nextPair, shortDate, today } from '../calendar.js';
-import { ELECTIVES, PLAN } from '../catalog.js';
+import { ELECTIVES, PLAN, POOL } from '../catalog.js';
 
 // Class days, how often, and what has already happened. Used for a new profile and for editing one course.
 export function partEditor(course, part, term, changed, { days = true, before = true, times = false, brief = false } = {}) {
@@ -47,7 +47,7 @@ export function editView(id) {
   const parts = h('div'), marks = h('div'), nothing = () => {};
   const drawParts = () => fill(parts, c.type === 'lab' && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: twoParts(c), onchange: e => { splitParts(c, e.target.checked); drawParts(); } }), h('span', null, 'Has separate hardware and software labs', h('small', null, 'Each keeps its own count. Attendance marks use both together.'))), c.parts.map(p => partEditor(c, p, state.term, nothing, { times: true })));
   const drawMarks = () => fill(marks, schemeEditor(c, nothing)); drawParts(); drawMarks();
-  const known = [...(PLAN[state.profile.dept] || []).flat(), ...(ELECTIVES[state.profile.dept] || [])].filter(r => r[0]);
+  const known = [...(PLAN[state.profile.dept] || []).flat(), ...(ELECTIVES[state.profile.dept] || []), ...(state.profile.dept === 'TVE' && POOL[state.profile.spec] || []).flat()].filter(r => r[0]);
   const title = h('input', { type: 'text', value: c.title === 'Untitled course' ? '' : c.title, maxlength: 90, oninput: e => { c.title = e.target.value; } }), credit = number(c.credit, v => { c.credit = Number(v) || 0; }, { max: 20 });
   const setType = v => { c.type = v; if (!old) { c.scheme = defaultScheme(v); c.parts = newCourse(v, c.credit).parts; } drawParts(); drawMarks(); };
   const type = select(c.type, [['theory', 'Theory'], ['lab', 'Lab'], ['project', 'Project or training']], setType);

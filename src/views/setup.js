@@ -1,9 +1,9 @@
 // First run: the questions on a glass sheet over the campus.
-import { DEPTS, clean, newCourse, set, state } from '../store.js';
+import { DEPTS, SPECS, clean, newCourse, semestersOf, set, state } from '../store.js';
 import { h, fill, field, select, stepper, number, plural, fix, toast } from '../ui.js';
 import { TERMS, suggestTerm, today, countWeeks, validDate, shortDate, monthName } from '../calendar.js';
 import { DEFAULT_RULES } from '../calc.js';
-import { PLAN } from '../catalog.js';
+import { planFor } from '../catalog.js';
 import { partEditor, splitParts, tidy } from './edit.js';
 import { go, refresh } from '../app.js';
 import { unpack } from '../share.js';
@@ -11,9 +11,8 @@ import { readBackup } from './settings.js';
 import { signInBox } from './section.js';
 
 let step = 0, draft = null;
-const fresh = () => ({ dept: '', name: '', semester: 0, term: suggestTerm(today()), courses: null, from: '' });
-const listFor = d => PLAN[d.dept]?.[d.semester - 1];
-const fromPlan = d => (listFor(d) || []).map(([code, title, type, credit]) => ({ ...newCourse(type, credit, { code, title }), on: true }));
+const fresh = () => ({ dept: '', spec: '', name: '', semester: 0, term: suggestTerm(today()), courses: null, from: '' });
+const fromPlan = d => planFor(d.dept, d.semester, d.spec).map(({ row: [code, title, type, credit], on }) => ({ ...newCourse(type, credit, { code, title }), on }));
 
 export function useRoutine(r) { draft = { ...fresh(), ...r, name: state?.profile.name || '', courses: r.courses.map(c => ({ ...c, on: true })), from: 'link' }; step = 2; }
 export function setupView() {
@@ -32,21 +31,22 @@ const foot = (back, label, next, ready = true) => h('div', { class: 'actions' },
 const ordinal = n => `${n}${['st', 'nd', 'rd'][n - 1] || 'th'}`;
 const STEPS = [
   (d, next) => [...top(1, 'Which department are you in?'),
-    h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) d.courses = null; d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
+    h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) { d.courses = null; d.spec = ''; if (d.semester > semestersOf(k)) d.semester = 0; } d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
     h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, and it works without an account.'),
     h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: () => signInBox(() => { if (state) { cancelSetup(); refresh(); } else toast('Signed in. This account has no record yet, so set it up here.'); }) }, 'Sign in with Google')),
     h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
   (d, next, back) => {
     const picks = h('div'), dates = h('details', { class: 'dates-box' }), nav = h('div'), body = h('div');
-    const ready = () => d.semester > 0 && d.term.end > d.term.start;
+    const tve = d.dept === 'TVE', years = semestersOf(d.dept) / 2, ready = () => d.semester > 0 && (!tve || d.spec) && d.term.end > d.term.start;
     const pick = n => { if (d.semester !== n) d.courses = null; d.semester = n; draw(); };
     const said = h('span'), draw = () => {
-      fill(picks, h('div', { class: 'years' }, [1, 2, 3, 4].map(y => h('div', { role: 'group', 'aria-label': `Year ${y}` }, h('span', null, `Year ${y}`), [2 * y - 1, 2 * y].map(n => h('button', { type: 'button', 'aria-pressed': String(d.semester === n), 'data-sem': n, onclick: () => pick(n) }, ordinal(n)))))));
+      fill(picks, h('div', { class: 'years' }, Array.from({ length: years }, (_, i) => i + 1).map(y => h('div', { role: 'group', 'aria-label': `Year ${y}` }, h('span', null, `Year ${y}`), [2 * y - 1, 2 * y].map(n => h('button', { type: 'button', 'aria-pressed': String(d.semester === n), 'data-sem': n, onclick: () => pick(n) }, ordinal(n)))))),
+        tve && h('div', { class: 'spec' }, h('h3', { id: 'spec' }, 'Your specialization'), h('div', { class: 'seg', role: 'group', 'aria-labelledby': 'spec' }, SPECS.map(([k, name]) => h('button', { type: 'button', 'aria-pressed': String(d.spec === k), 'data-spec': k, onclick: () => { if (d.spec !== k) d.courses = null; d.spec = k; draw(); } }, name)))));
       fill(said, `${d.term.name}: ${shortDate(d.term.start)} to ${shortDate(d.term.end)}, ${d.term.weeks} weeks`);
-      fill(nav, foot(back, 'Continue', () => { d.courses ||= fromPlan(d); next(); }, ready()), !d.semester && h('p', { class: 'muted' }, 'Tap your semester to continue.'));
+      fill(nav, foot(back, 'Continue', () => { d.courses ||= fromPlan(d); next(); }, ready()), !ready() && h('p', { class: 'muted' }, !d.semester ? 'Tap your semester to continue.' : tve && !d.spec ? 'Tap your specialization to continue.' : 'Check the class dates to continue.'));
     };
     fill(body, termEditor(d.term, draw)); fill(dates, h('summary', null, h('b', null, 'Class dates'), said), body); draw();
-    return [...top(2, 'Which semester are you in?', 'Your semester at IUT, from 1st to 8th.'), picks, dates,
+    return [...top(2, 'Which semester are you in?', `Your semester at IUT, from 1st to ${ordinal(semestersOf(d.dept))}.`), picks, dates,
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Your name (optional)'), h('input', { type: 'text', value: d.name, maxlength: 40, autocomplete: 'name', oninput: e => { d.name = e.target.value; } })), nav]; },
   (d, next, back) => { const box = h('div'); const draw = () => {
     const on = d.courses.filter(c => c.on), group = (t, type) => { const l = d.courses.filter(c => c.type === type); return [l.length > 0 && h('h3', null, t), l.length > 0 && h('ul', { class: 'pick' }, l.map(c => pick(d, c, draw)))]; };
@@ -56,7 +56,7 @@ const STEPS = [
       d.courses.length > 0 && h('div', { class: 'mini' }, h('button', { type: 'button', class: 'link', onclick: () => blank('theory') }, 'Add a theory course'), h('button', { type: 'button', class: 'link', onclick: () => blank('lab') }, 'Add a lab')),
       d.courses.length > 0 && h('p', { class: 'sum' }, `${plural(on.length, 'course')}, ${fix(on.reduce((s, c) => s + c.credit, 0), 2)} credits`), foot(back, 'Continue', next, on.length > 0));
   }; draw();
-    return [...top(3, 'Check your courses', d.from ? 'These came with the link.' : listFor(d) ? `This is semester ${d.semester} in the published ${d.dept} curriculum. Untick what you are not taking, and change how often each one meets if yours is different.` : `How many courses do you have? You can name them now or later.`), box]; },
+    return [...top(3, 'Check your courses', d.from ? 'These came with the link.' : d.dept === 'TVE' ? `This is semester ${d.semester} in the published three-year BSc curriculum. Tick the specialization courses and labs you are taking; the rest are ticked for you.` : planFor(d.dept, d.semester).length ? `This is semester ${d.semester} in the published ${d.dept} curriculum. Untick what you are not taking, and change how often each one meets if yours is different.` : `How many courses do you have? You can name them now or later.`), box]; },
   (d, next, back) => { const on = d.courses.filter(c => c.on && c.parts.some(p => p.perWeek)); const started = today() > d.term.start;
     return [...top(4, 'Class days and attendance so far', `Both are optional. Set your class days and each day’s classes appear by themselves.${started ? ' If you know how many classes you have already had, enter them so your percentage starts right.' : ''}`),
       on.map((c, i) => h('details', { class: 'course-box', open: i === 0 }, h('summary', null, h('b', null, c.code || c.title), c.code && h('span', null, c.title)), c.parts.map(p => partEditor(c, p, d.term, () => {}, { before: started })))),
@@ -79,11 +79,11 @@ export function termEditor(term, changed) {
 }
 function finish(d) {
   const courses = d.courses.filter(c => c.on).map(({ on, ...c }) => tidy(c)), now = today();
-  set(clean({ profile: { name: d.name.trim(), dept: d.dept, semester: d.semester }, term: d.term, rules: d.rules || DEFAULT_RULES, since: now > d.term.start ? now : d.term.start, courses, log: [], tasks: [], past: state?.past || [], target: state?.target ?? '', saved: 0 }));
+  set(clean({ profile: { name: d.name.trim(), dept: d.dept, semester: d.semester, spec: d.spec }, term: d.term, rules: d.rules || DEFAULT_RULES, since: now > d.term.start ? now : d.term.start, courses, log: [], tasks: [], past: state?.past || [], target: state?.target ?? '', saved: 0 }));
   navigator.storage?.persist?.().catch(() => {}); draft = null; step = 0; go('');
 }
 // Next semester: keep the student and their past results, choose courses again.
-export function startAt(profile, semester) { draft = { ...fresh(), dept: profile.dept, name: profile.name, semester }; step = 1; go('setup'); }
+export function startAt(profile, semester) { draft = { ...fresh(), dept: profile.dept, spec: profile.spec || '', name: profile.name, semester }; step = 1; go('setup'); }
 export async function join(code) {
   try { useRoutine(await unpack(code)); return true; } catch { toast('That link is damaged. Ask for it to be sent again.'); return false; }
 }

@@ -1,4 +1,4 @@
-import { state, set, clean, save, DEPTS } from '../store.js';
+import { state, set, clean, save, DEPTS, SPECS, semestersOf } from '../store.js';
 import { h, fill, field, select, number, dialog, confirmBox, toast, download, fix, plural } from '../ui.js';
 import { act, forecast, go, refresh, daysSinceBackup } from '../app.js';
 import { termEditor, startAt } from './setup.js';
@@ -29,7 +29,7 @@ function finishSemester() {
   const rows = state.courses.map(c => ({ code: c.code, title: c.title, credit: c.credit, grade: forecast(c).grade || '' }));
   dialog('Finish this semester', [h('p', null, 'Check the grades against your published result. They are saved to your CGPA, then you set up the next semester. This semester’s attendance and marks are cleared, so a backup is downloaded first.'),
     h('table', { class: 'grid sem' }, h('tbody', null, rows.map(r => h('tr', null, h('th', { scope: 'row' }, r.code || r.title), h('td', null, fix(r.credit, 2)), h('td', null, select(r.grade, [['', 'No grade'], ...['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D', 'F'].map(g => [g, g])], v => { r.grade = v; }, { 'aria-label': `Grade in ${r.code || r.title}` }))))))],
-  [['Cancel', null, 'plain'], ['Save and continue', () => { backup(); const n = state.profile.semester, past = state.past.slice(0, n - 1); while (past.length < n - 1) past.push({ id: `s${past.length}`, name: `Semester ${past.length + 1}`, credits: '', gpa: '' }); past.push({ id: `s${n}-${Date.now() % 1e6}`, name: `Semester ${n}`, credits: '', gpa: '', courses: rows.filter(r => r.grade) }); const to = Math.min(8, n + 1); set(clean({ ...state, profile: { ...state.profile, semester: to }, past, courses: [], log: [], tasks: [] })); startAt(state.profile, to); }]]);
+  [['Cancel', null, 'plain'], ['Save and continue', () => { backup(); const n = state.profile.semester, past = state.past.slice(0, n - 1); while (past.length < n - 1) past.push({ id: `s${past.length}`, name: `Semester ${past.length + 1}`, credits: '', gpa: '' }); past.push({ id: `s${n}-${Date.now() % 1e6}`, name: `Semester ${n}`, credits: '', gpa: '', courses: rows.filter(r => r.grade) }); const to = Math.min(semestersOf(state.profile.dept), n + 1); set(clean({ ...state, profile: { ...state.profile, semester: to }, past, courses: [], log: [], tasks: [] })); startAt(state.profile, to); }]]);
 }
 
 const theme = () => { try { return localStorage.getItem('iut-tracker-theme') || 'auto'; } catch { return 'auto'; } };
@@ -39,7 +39,7 @@ export function settingsView() {
   const from = h('input', { type: 'date', onchange: e => { hol.from = e.target.value; to.min = e.target.value; } }), to = h('input', { type: 'date', onchange: e => { hol.to = e.target.value; } }), hol = { name: '', from: '', to: '' }, b = daysSinceBackup();
   const own = state.term.breaks.concat(state.term.holidays.map(x => ({ ...x, from: x.date, to: x.date, day: true })));
   return [h('h1', null, 'Settings'),
-    h('section', { class: 'panel' }, h('h2', null, 'You'), h('div', { class: 'two' }, field('Name', h('input', { type: 'text', value: p.name, maxlength: 40, autocomplete: 'name', oninput: e => { p.name = e.target.value; keep(); } })), field('Department', select(p.dept, Object.entries(DEPTS).map(([k, v]) => [k, v.name]), v => act(null, () => { p.dept = v; }))), field('Semester', select(p.semester, [1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, `Semester ${n}`]), v => act(null, () => { p.semester = Number(v); })))),
+    h('section', { class: 'panel' }, h('h2', null, 'You'), h('div', { class: 'two' }, field('Name', h('input', { type: 'text', value: p.name, maxlength: 40, autocomplete: 'name', oninput: e => { p.name = e.target.value; keep(); } })), field('Department', select(p.dept, Object.entries(DEPTS).map(([k, v]) => [k, v.name]), v => act(null, () => { p.dept = v; p.semester = Math.min(p.semester, semestersOf(v)); if (v !== 'TVE') delete p.spec; }))), p.dept === 'TVE' && field('Specialization', select(p.spec || '', [...(p.spec ? [] : [['', 'Choose one']]), ...SPECS], v => act(null, () => { p.spec = v; }))), field('Semester', select(p.semester, Array.from({ length: semestersOf(p.dept) }, (_, i) => [i + 1, `Semester ${i + 1}`]), v => act(null, () => { p.semester = Number(v); })))),
       h('button', { type: 'button', class: 'btn', onclick: finishSemester }, 'Finish this semester')),
     h('section', { class: 'panel' }, h('h2', null, 'Appearance'), field('Colours', select(theme(), [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], v => { try { if (v === 'auto') localStorage.removeItem('iut-tracker-theme'); else localStorage.setItem('iut-tracker-theme', v); } catch { /* storage closed */ } dispatchEvent(new Event('theme')); refresh(); }))),
     accountPanel(),
