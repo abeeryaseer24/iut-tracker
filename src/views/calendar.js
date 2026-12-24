@@ -27,6 +27,5 @@ export function calendarView() {
 
 function routine() {
   const days = K.WEEK.map(d => [d, state.courses.flatMap(c => c.parts.filter(p => p.days.includes(d)).map(p => ({ c, p, t: p.times?.[d] || '' }))).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'))]).filter(([, l]) => l.length);
-  return days.length > 0 && [h('h2', null, 'Weekly routine'), h('table', { class: 'grid routine' }, h('tbody', null, days.map(([d, l]) => h('tr', null, h('th', { scope: 'row' }, K.DAYS[d]), h('td', null, h('ul', null, l.map(({ c, p, t }) => h('li', null, h('a', { href: `#/course/${c.id}` }, codeOf(c)), [p.name, t && K.clock(t), p.room && `Room ${p.room.replace(/^room\s+/i, '')}`, p.every === 2 && 'every other week'].filter(Boolean).map(x => h('span', null, x)))))))))),
-    h('p', { class: 'muted' }, 'Set class days, times and rooms by editing a course.')];
+  return state.courses.length > 0 && [h('div', { class: 'head-row' }, h('h2', null, 'Weekly routine'), h('a', { href: '#/routine' }, days.length ? 'Change your routine' : 'Set your routine')), !days.length ? h('p', { class: 'muted' }, 'No class days yet. Only you can set these.') : h('table', { class: 'grid routine' }, h('tbody', null, days.map(([d, l]) => h('tr', null, h('th', { scope: 'row' }, K.DAYS[d]), h('td', null, h('ul', null, l.map(({ c, p, t }) => h('li', null, h('a', { href: `#/course/${c.id}` }, codeOf(c)), [p.name, t && K.clock(t), p.room && `Room ${p.room.replace(/^room\s+/i, '')}`, p.every === 2 && 'every other week'].filter(Boolean).map(x => h('span', null, x))))))))))];
 }

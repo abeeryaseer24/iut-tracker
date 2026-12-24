@@ -40,6 +40,7 @@ small { font-size: 15px; } .muted, .hint, .key, .source { color: var(--soft); } 
 .t-due { background: var(--deep); color: #fff; }
 
 body:has(.setup)::before { background-position: 20% center; }
+.week section { padding-top: 6px; } .week h2 { margin-top: 0; font-size: 20px; } .week h2 span { display: block; font-size: 16.5px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
 /* The frame: a coloured sidebar on wide screens, a top bar and bottom tabs on phones */
 .shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 18px; padding: 18px; max-width: 1480px; margin: 0 auto; }
 .nav { background: color-mix(in srgb, var(--head) 87%, transparent); border-color: rgba(255, 255, 255, .3); color: var(--on); position: sticky; top: 18px; height: calc(100vh - 36px); overflow-y: auto; display: flex; flex-direction: column; padding: 26px 16px 22px; } .nav a { color: inherit; text-decoration: none; }

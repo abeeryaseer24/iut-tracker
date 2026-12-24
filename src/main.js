@@ -9,17 +9,18 @@ import { editView } from './views/edit.js';
 import { cgpaView } from './views/cgpa.js';
 import { calendarView } from './views/calendar.js';
 import { leaveView } from './views/leave.js';
+import { routineView } from './views/routine.js';
 import { rulesView } from './views/rules.js';
 import { settingsView } from './views/settings.js';
 import { setupView, join, inSetup, cancelSetup } from './views/setup.js';
 
 const app = document.getElementById('app');
-const VIEWS = { '': todayView, courses: coursesView, course: courseView, edit: editView, cgpa: cgpaView, calendar: calendarView, leave: leaveView, rules: rulesView, settings: settingsView };
+const VIEWS = { '': todayView, courses: coursesView, course: courseView, edit: editView, cgpa: cgpaView, calendar: calendarView, leave: leaveView, routine: routineView, rules: rulesView, settings: settingsView };
 const NAV = [['', 'Today', 'today'], ['courses', 'Courses', 'courses'], ['cgpa', 'CGPA', 'cgpa'], ['calendar', 'Calendar', 'calendar'], ['rules', 'IUT rules', 'rules'], ['settings', 'Settings', 'settings']];
-const TITLES = { '': 'Today', courses: 'Courses', course: 'Course', edit: 'Edit course', cgpa: 'CGPA', calendar: 'Calendar', leave: 'Plan time off', rules: 'IUT rules', settings: 'Settings', setup: 'Set up' };
+const TITLES = { '': 'Today', courses: 'Courses', course: 'Course', edit: 'Edit course', cgpa: 'CGPA', calendar: 'Calendar', leave: 'Plan time off', routine: 'Your routine', rules: 'IUT rules', settings: 'Settings', setup: 'Set up' };
 
 function shell(page, content) {
-  const T = state.term, now = today(), week = classWeek(T, now), brk = breakOn(T, now), at = page === 'course' || page === 'edit' ? 'courses' : page === 'leave' ? 'calendar' : page;
+  const T = state.term, now = today(), week = classWeek(T, now), brk = breakOn(T, now), at = page === 'course' || page === 'edit' ? 'courses' : page === 'leave' || page === 'routine' ? 'calendar' : page;
   return [h('a', { class: 'skip', href: '#main', onclick: e => { e.preventDefault(); document.getElementById('main').focus(); } }, 'Skip to content'),
     h('div', { class: 'shell' },
       h('header', { class: 'nav' },
