@@ -4,7 +4,7 @@ Attendance, marks and CGPA for students of the Islamic University of Technology,
 
 **Open it: https://abeeryaseer24.github.io/iut-tracker/**
 
-It runs in the browser on any phone or computer, needs no account, works offline after the first visit, and can be installed to the home screen.
+It runs in the browser on any phone or computer, works without an account, works offline after the first visit, and can be installed to the home screen.
 
 ## What it does
 
@@ -13,6 +13,8 @@ It runs in the browser on any phone or computer, needs no account, works offline
 - **Marks.** Enter quizzes, assignments and the mid, and see what each grade needs from the marks that are left.
 - **CGPA.** Projected GPA and CGPA, past semesters, and the GPA needed to reach a target.
 - **Dates.** The academic calendar, your weekly routine, quizzes and deadlines, with reminders you can put in your phone's calendar.
+- **Accounts, if you want one.** Sign in with Google to keep your record safe and use it on several devices. Changes made on two devices are brought together.
+- **Sections.** The CR marks a class as not held, adds an extra class or posts a quiz date once, and it reaches everyone in the section. Each student can still correct their own record.
 - **Sharing.** Send your section the course list and routine as a link. It never contains names, attendance or marks.
 
 Course lists are built in for EEE, CSE, CEE, IPE and BTM. ME, SWE and TVE students add their own courses.
@@ -25,11 +27,13 @@ This is a student project, not an official IUT service. The official record is i
 
 ## Privacy
 
-Everything is stored in your own browser. Nothing is sent to a server. Download a backup from Settings before clearing browser data or changing phones.
+Without an account, everything is stored in your own browser and nothing is sent to a server. Download a backup from Settings before clearing browser data or changing phones.
+
+Signed in, a copy of your record is kept in Google's Firebase (Firestore, Mumbai). The [database rules](firestore.rules) let only your own account read it: not your CR, not your classmates. Whoever runs the project could reach it through the Firebase console. A section holds the routine, changed classes and dates, never anyone's attendance or marks. You can delete your account and its copy in Settings.
 
 ## Development
 
-Plain HTML, CSS and JavaScript modules, with no build step and no dependencies.
+Plain HTML, CSS and JavaScript modules, with no build step. The one library is Google's Firebase SDK, bundled in `vendor/` and downloaded only by people who sign in; `npm run vendor` rebuilds it. The web key in `src/cloud.js` is public by design: access is decided by `firestore.rules`.
 
 ```
 npm start    # http://localhost:8080
@@ -40,4 +44,4 @@ After a change, raise `VERSION` in `sw.js` so installed copies refresh.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The IUT name, crest and campus photographs belong to the Islamic University of Technology and are not covered by it. The typeface is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License.
+The code is under the [MIT licence](LICENSE); the bundled Firebase SDK is under Apache-2.0. The IUT name, crest and campus photographs belong to the Islamic University of Technology and are not covered by it. The typeface is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License.

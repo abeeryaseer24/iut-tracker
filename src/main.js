@@ -13,11 +13,13 @@ import { routineView } from './views/routine.js';
 import { rulesView } from './views/rules.js';
 import { settingsView } from './views/settings.js';
 import { setupView, join, inSetup, cancelSetup } from './views/setup.js';
+import { sectionView, welcomeView, askWhich } from './views/section.js';
+import { startCloud, cleanCode, account } from './cloud.js';
 
 const app = document.getElementById('app');
-const VIEWS = { '': todayView, courses: coursesView, course: courseView, edit: editView, cgpa: cgpaView, calendar: calendarView, leave: leaveView, routine: routineView, rules: rulesView, settings: settingsView };
-const NAV = [['', 'Today', 'today'], ['courses', 'Courses', 'courses'], ['cgpa', 'CGPA', 'cgpa'], ['calendar', 'Calendar', 'calendar'], ['rules', 'IUT rules', 'rules'], ['settings', 'Settings', 'settings']];
-const TITLES = { '': 'Today', courses: 'Courses', course: 'Course', edit: 'Edit course', cgpa: 'CGPA', calendar: 'Calendar', leave: 'Plan time off', routine: 'Your routine', rules: 'IUT rules', settings: 'Settings', setup: 'Set up' };
+const VIEWS = { '': todayView, courses: coursesView, course: courseView, edit: editView, cgpa: cgpaView, calendar: calendarView, leave: leaveView, routine: routineView, rules: rulesView, section: sectionView, settings: settingsView };
+const NAV = [['', 'Today', 'today'], ['courses', 'Courses', 'courses'], ['cgpa', 'CGPA', 'cgpa'], ['calendar', 'Calendar', 'calendar'], ['section', 'Section', 'section'], ['rules', 'IUT rules', 'rules'], ['settings', 'Settings', 'settings']];
+const TITLES = { '': 'Today', courses: 'Courses', course: 'Course', edit: 'Edit course', cgpa: 'CGPA', calendar: 'Calendar', leave: 'Plan time off', routine: 'Your routine', rules: 'IUT rules', settings: 'Settings', section: 'Your section', setup: 'Set up' };
 
 function shell(page, content) {
   const T = state.term, now = today(), week = classWeek(T, now), brk = breakOn(T, now), at = page === 'course' || page === 'edit' ? 'courses' : page === 'leave' || page === 'routine' ? 'calendar' : page;
@@ -35,6 +37,8 @@ let shown = null;
 function draw(moved) {
   let [page = '', arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
   if (page === 'join') { join(arg).then(ok => { history.replaceState(null, '', ok ? '#/setup' : '#/'); draw(true); }); return; }
+  const invited = !state && page === 'section' && cleanCode(arg);
+  if (invited) { shown = null; document.documentElement.dataset.dept = 'IUT'; fill(app, welcomeView(arg)); document.title = 'Join your section | IUT Academic Tracker'; return; }
   if (!state) page = 'setup'; else if (page === 'setup' && !inSetup()) page = ''; else if (page !== 'setup' && inSetup() && state.courses.length) cancelSetup(); else if (inSetup() && !state.courses.length) page = 'setup';
   if (page !== 'setup' && !(page in VIEWS)) page = '';
   const same = shown === `${page}/${arg}` && moved !== true, y = scrollY, focus = document.activeElement?.dataset?.focus;
@@ -49,4 +53,7 @@ addEventListener('hashchange', () => draw(true));
 addEventListener('saved', () => { if (saveFailed()) toast('This browser is not letting the tracker save. Leave private browsing or free some space.'); });
 let last = today(); document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== last) { last = today(); draw(); } });
 draw(true);
+// The account answers in its own time: do not redraw over an open dialog or something being typed.
+const calm = () => { const f = document.activeElement; if (document.querySelector('dialog[open]') || (f && f.matches('main input:not([type=checkbox]), main textarea, main select'))) return; if (!inSetup()) draw(); };
+startCloud(calm, askWhich);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

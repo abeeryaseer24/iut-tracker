@@ -14,7 +14,7 @@ export function h(tag, attrs, ...kids) {
 export function add(el, kids) { for (const k of [kids].flat(9)) if (k != null && k !== false && k !== '') el.append(k instanceof Node ? k : String(k)); return el; }
 export const fill = (el, ...kids) => { el.replaceChildren(); return add(el, kids); };
 const PATHS = {
-  today: 'M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M8.5 14.5l2.5 2.5 4.5-5', courses: 'M5 4h10l4 4v12H5zM15 4v4h4M8.5 12h7M8.5 16h7', cgpa: 'M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.6V16c1.5 1.6 3.4 2.4 5.5 2.4s4-.8 5.5-2.4v-4.4M21.5 9.5V15', calendar: 'M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M9.3 9.5V20M14.7 9.5V20M4 14.8h16', settings: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h8M16 17h4M15 5v4M9 10v4M14 15v4',
+  today: 'M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M8.5 14.5l2.5 2.5 4.5-5', courses: 'M5 4h10l4 4v12H5zM15 4v4h4M8.5 12h7M8.5 16h7', cgpa: 'M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.6V16c1.5 1.6 3.4 2.4 5.5 2.4s4-.8 5.5-2.4v-4.4M21.5 9.5V15', calendar: 'M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M9.3 9.5V20M14.7 9.5V20M4 14.8h16', section: 'M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3 19.5c0-3.6 2.6-5.6 6-5.6s6 2 6 5.6M16 5a3.1 3.1 0 0 1 0 5.8M17.6 14.2c2.1.7 3.4 2.5 3.4 5.3', settings: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h8M16 17h4M15 5v4M9 10v4M14 15v4',
   rules: 'M12 6.5C10 5 7 4.5 3.5 4.5v13.5c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20',
   left: 'M14.5 5.5L8 12l6.5 6.5', right: 'M9.5 5.5L16 12l-6.5 6.5', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
 };

@@ -5,15 +5,17 @@ import { TERMS, suggestTerm, today, countWeeks, validDate, shortDate, monthName 
 import { DEFAULT_RULES } from '../calc.js';
 import { PLAN } from '../catalog.js';
 import { partEditor, splitParts, tidy } from './edit.js';
-import { go } from '../app.js';
+import { go, refresh } from '../app.js';
 import { unpack } from '../share.js';
 import { readBackup } from './settings.js';
+import { signIn, account } from '../cloud.js';
 
 let step = 0, draft = null;
 const fresh = () => ({ dept: '', name: '', semester: 0, term: suggestTerm(today()), courses: null, from: '' });
 const listFor = d => PLAN[d.dept]?.[d.semester - 1];
 const fromPlan = d => (listFor(d) || []).map(([code, title, type, credit]) => ({ ...newCourse(type, credit, { code, title }), on: true }));
 
+export function useRoutine(r) { draft = { ...fresh(), ...r, name: state?.profile.name || '', courses: r.courses.map(c => ({ ...c, on: true })), from: 'link' }; step = 2; }
 export function setupView() {
   draft ||= fresh(); const d = draft, box = h('div', { class: 'setup-body' });
   const next = () => { step++; draw(); }, back = () => { step--; draw(); };
@@ -31,7 +33,8 @@ const ordinal = n => `${n}${['st', 'nd', 'rd'][n - 1] || 'th'}`;
 const STEPS = [
   (d, next) => [...top(1, 'Which department are you in?'),
     h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) d.courses = null; d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
-    h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, with no account. Your records stay on this device.'),
+    h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, and it works without an account.'),
+    h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: async () => { const ok = await signIn(); if (state) { cancelSetup(); refresh(); } else toast(ok ? 'Signed in. There is no record in this account yet, so set it up here.' : account.problem || 'Sign-in was closed.'); } }, 'Sign in with Google')),
     h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
   (d, next, back) => {
     const picks = h('div'), dates = h('details', { class: 'dates-box' }), nav = h('div'), body = h('div');
@@ -82,7 +85,7 @@ function finish(d) {
 // Next semester: keep the student and their past results, choose courses again.
 export function startAt(profile, semester) { draft = { ...fresh(), dept: profile.dept, name: profile.name, semester }; step = 1; go('setup'); }
 export async function join(code) {
-  try { const r = await unpack(code); draft = { ...fresh(), ...r, name: state?.profile.name || '', courses: r.courses.map(c => ({ ...c, on: true })), from: 'link' }; step = 2; return true; } catch { toast('That link is damaged. Ask for it to be sent again.'); return false; }
+  try { useRoutine(await unpack(code)); return true; } catch { toast('That link is damaged. Ask for it to be sent again.'); return false; }
 }
 export const inSetup = () => !!draft;
 export const cancelSetup = () => { draft = null; step = 0; };

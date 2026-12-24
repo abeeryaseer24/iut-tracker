@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth != null && request.auth.uid != null; }
+
+    // A student's own record. Nobody else can read it, not even the CR.
+    match /users/{uid} {
+      allow get, delete: if me() && request.auth.uid == uid;
+      allow create, update: if me() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['data', 'at'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 600000
+        && request.resource.data.at == request.time;
+    }
+
+    // A section: the routine, cancelled and extra classes, and dates. Opened with its code; sections cannot be listed.
+    match /sections/{code} {
+      function shape() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['owner', 'name', 'routine', 'notes', 'dates', 'at'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.routine is string && d.routine.size() < 60000
+          && d.notes is string && d.notes.size() < 200000
+          && d.dates is string && d.dates.size() < 60000
+          && d.at == request.time;
+      }
+      allow get: if me();
+      allow create: if me() && code.matches('^[a-z2-9]{10}$') && request.resource.data.owner == request.auth.uid && shape();
+      allow update: if me() && resource.data.owner == request.auth.uid && request.resource.data.owner == resource.data.owner && shape();
+      allow delete: if me() && resource.data.owner == request.auth.uid;
+    }
+  }
+}

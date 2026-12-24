@@ -21,9 +21,10 @@ export const att = course => attendance(course, state.log, state.term.weeks, sta
 export function setMark(date, course, part, status, id = keyOf(date, course.id, part.id)) {
   const old = state.log.find(r => r.id === id);
   act(null, () => {
+    if (old) delete old.by;
     if (old && (!status || old.status === status)) state.log.splice(state.log.indexOf(old), 1);
     else if (old) old.status = status;
-    else state.log.push({ id, date, course: course.id, part: part.id, status, count: part.count || 1 });
+    else state.log.push({ id, date, course: course.id, part: part.id, status, count: part.count || 1, ...(id.split('/')[2] !== part.id && { extra: true }) });
   });
 }
 

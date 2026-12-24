@@ -4,32 +4,35 @@ import { act, att, setMark, go, refresh, daysSinceBackup, ended } from '../app.j
 import * as K from '../calendar.js';
 import { comingUp } from './tasks.js';
 import { startAt } from './setup.js';
+import { sectionExtras } from '../merge.js';
+import { account, section, isCR } from '../cloud.js';
+import { crButton, postExtra, sectionDates } from './section.js';
 
 let day = null; // the date being looked at; null follows the clock
 export const showDay = d => { day = d === K.today() ? null : d; go(''); };
 const move = n => { day = K.addDays(day || K.today(), n); if (day === K.today()) day = null; refresh(); };
 
 const MARKS = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['cancelled', 'Not held']];
-function row({ course, part, id, date, record, time }) {
+function row({ course, part, id, date, record, time, posted }) {
   const a = att(course), name = `${codeOf(course)}${part.name ? `, ${part.name}` : ''}`;
   return h('li', { class: `klass s-${a.state}` },
     h('div', { class: 'klass-name' }, h('a', { href: `#/course/${course.id}` }, h('strong', null, codeOf(course)), course.code && h('span', null, course.title)),
       (time || part.room) && h('span', { class: 'at' }, [time && K.clock(time), part.room && `Room ${part.room.replace(/^room\s+/i, '')}`].filter(Boolean).join(', ')),
-      (part.name || record?.extra || (part.count > 1)) && h('span', { class: 'muted' }, [part.name, record?.extra && 'extra class', part.count > 1 && `counts as ${part.count}`].filter(Boolean).join(', '))),
+      (part.name || record?.extra || posted || (part.count > 1)) && h('span', { class: 'muted' }, [part.name, (record?.extra || posted) && 'extra class', part.count > 1 && `counts as ${part.count}`].filter(Boolean).join(', '))),
     h('div', { class: 'marks', role: 'group', 'aria-label': `Attendance for ${name}` }, MARKS.map(([v, t]) => h('button', { type: 'button', class: `m-${v}`, 'aria-pressed': String(record?.status === v), 'data-focus': `${id}/${v}`, onclick: () => setMark(date, course, part, v, id) }, t))),
-    h('p', { class: 'klass-foot' }, a.held ? `${fixed(a.attended)} of ${a.held} attended` : 'Nothing marked yet', a.held + a.left > 0 && a.held > 0 && h('b', null, verdict(a, state.rules))));
+    h('p', { class: 'klass-foot' }, a.held ? `${fixed(a.attended)} of ${a.held} attended` : 'Nothing marked yet', a.held + a.left > 0 && a.held > 0 && h('b', null, verdict(a, state.rules)), record?.by === 'cr' && h('span', null, 'Your CR says this was not held'), crButton({ course, part, id, date })));
 }
 const fixed = n => Number.isInteger(n) ? n : n.toFixed(1);
 
 function addClass(date) {
   if (!state.courses.length) return go('edit/new');
-  let course = state.courses[0], part = course.parts[0], status = 'present';
+  let course = state.courses[0], part = course.parts[0], status = 'present', all = false; const cr = isCR() && state.section;
   const partBox = h('div'), draw = () => partBox.replaceChildren(...(course.parts.length > 1 ? [h('label', { class: 'field' }, h('span', { class: 'label' }, 'Part'), select(part.id, course.parts.map(p => [p.id, p.name || 'Main']), v => { part = course.parts.find(p => p.id === v); }))] : []));
   draw();
   dialog('Add an extra class', [h('p', null, `For a make-up or additional class on ${K.longDate(date)}. It adds one more class to the semester.`),
     h('label', { class: 'field' }, h('span', { class: 'label' }, 'Course'), select(course.id, state.courses.map(c => [c.id, `${c.code} ${c.title}`.trim()]), v => { course = state.courses.find(c => c.id === v); part = course.parts[0]; draw(); })), partBox,
-    h('label', { class: 'field' }, h('span', { class: 'label' }, 'You were'), select(status, MARKS.slice(0, 3), v => { status = v; }))],
-  [['Cancel', null, 'plain'], ['Add class', () => act('Extra class added', () => { state.log.push({ id: `${date}/${course.id}/x${uid()}`, date, course: course.id, part: part.id, status, count: part.count || 1, extra: true }); })]]);
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'You were'), select(status, MARKS.slice(0, 3), v => { status = v; })), cr && h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: e => { all = e.target.checked; } }), h('span', null, 'Post it to the section, so everyone can mark it'))],
+  [['Cancel', null, 'plain'], ['Add class', () => all ? void postExtra(date, course, part) : act('Extra class added', () => { state.log.push({ id: `${date}/${course.id}/x${uid()}`, date, course: course.id, part: part.id, status, count: part.count || 1, extra: true }); })]]);
 }
 
 // What the student should know, worst first.
@@ -46,10 +49,13 @@ export function notices() {
   if (unset.length) out.push([3.5, '', unset.length === state.courses.length ? 'Set your class days' : `${plural(unset.length, 'course')} without class days`, 'Put in your routine once and each day’s classes appear here by themselves.', 'routine']);
   const late = K.unmarked(state, K.addDays(now, -1));
   if (late.length) out.push([3, 'warn', `${plural(late.length, 'class', 'classes')} not marked`, `The earliest is ${K.longDate(late[0].date)}.`, () => showDay(late[0].date)]);
+  if (account.problem.startsWith('You have been')) out.push([1.5, 'warn', 'You are signed out', 'Sign in again in Settings to keep saving to your account.', 'settings']);
+  for (const d of sectionDates().slice(0, 4)) { const n = K.daysBetween(now, d.date); out.push([2.6, n < 3 ? 'warn' : '', d.name, `${K.longDate(d.date)}${n > 0 ? `, in ${plural(n, 'day')}` : ', today'}. From your CR.`, 'section']); }
+  if (section && state.section) for (const e of sectionExtras(state, section.notes).filter(e => e.date >= K.addDays(now, -7) && e.date !== now)) out.push([2.7, 'warn', `${codeOf(e.course)}: extra class`, `${K.longDate(e.date)}. Mark it when it has been held.`, () => showDay(e.date)]);
   const T = state.term, coming = [...T.breaks.map(b => [b.from, b.to, b.name]), ...(T.finals ? [[T.finals.from, T.finals.to, 'Semester final exams']] : []), ...T.holidays.map(x => [x.date, x.date, x.name]), [T.end, T.end, 'Last day of classes']].filter(([, to]) => to >= now).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, 3);
   for (const [from, to, name] of coming) { const n = K.daysBetween(now, from); out.push([6, '', name, `${from === to ? K.shortDate(from) : `${K.shortDate(from)} to ${K.shortDate(to)}`}${n > 0 ? `, in ${plural(n, 'day')}` : n === 0 ? ', today' : ', now'}`, 'calendar']); }
   if (ended()) out.push([2.5, 'warn', 'This semester’s classes are over', 'Save its results and start the next one in Settings.', 'settings']);
-  const b = daysSinceBackup(); if (state.log.length > 20 && (b == null || b > 30)) out.push([5, '', 'Keep a backup', b == null ? 'Your records are only on this device.' : `Your last one was ${b} days ago.`, 'settings']);
+  const b = daysSinceBackup(); if (!account.user && state.log.length > 20 && (b == null || b > 30)) out.push([5, '', 'Keep a backup', b == null ? 'Your records are only on this device. Sign in or download a backup.' : `Your last one was ${b} days ago.`, 'settings']);
   return out.sort((a, b) => a[0] - b[0]);
 }
 let every = false;
@@ -65,6 +71,7 @@ export function todayView() {
   const planned = K.scheduleOn(state, date).map(s => ({ ...s, date, record: state.log.find(r => r.id === s.id) }));
   const extra = state.log.filter(r => r.date === date && !planned.some(p => p.id === r.id)).map(r => { const course = state.courses.find(c => c.id === r.course); return { course, part: course.parts.find(p => p.id === r.part), id: r.id, date, record: r }; });
   const floating = K.isClassDay(T, date) ? state.courses.flatMap(c => c.parts.filter(p => !p.days.length && p.perWeek > 0).map(p => ({ course: c, part: p, id: K.keyOf(date, c.id, p.id), date }))).filter(f => !extra.some(x => x.id === f.id)) : [];
+  for (const s of section && state.section ? sectionExtras(state, section.notes, date) : []) extra.push({ ...s, record: null, posted: true });
   const list = [...planned, ...extra], open = planned.filter(p => !p.record).length;
   const status = brk ? brk.name : hol ? `${hol.name}, no classes` : date < T.start ? `Classes start on ${K.longDate(T.start)}` : date > T.end ? 'Classes have ended' : `Class week ${week} of ${T.weeks}`;
   const next = !list.length && state.courses.length ? K.nextClasses(state, date) : null;

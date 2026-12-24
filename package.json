@@ -5,5 +5,5 @@
   "type": "module",
   "license": "MIT",
   "private": true,
-  "scripts": { "start": "node tools/serve.js", "test": "node --test" }
+  "scripts": { "start": "node tools/serve.js", "test": "node --test", "vendor": "npm install --no-save firebase@13.5.1 esbuild && esbuild tools/firebase-entry.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=vendor/firebase.js" }
 }
