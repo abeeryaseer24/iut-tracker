@@ -1,5 +1,5 @@
 // Accounts, optional. Signed in, the record is kept in the student's own document and brought together with
-// the copy on this device. Signed out, nothing here runs and Google's library is not even downloaded.
+// the copy on this device. Google's library is downloaded only once a sign-in button is on the page.
 import { state, set, clean, save, uid } from './store.js';
 import { merge, applySection } from './merge.js';
 import { pack } from './share.js';
@@ -23,6 +23,9 @@ function lib() {
     db = F.getFirestore(app); await auth.authStateReady();
   })().catch(e => { ready = null; throw e; });
 }
+// Browsers open a sign-in window only straight after a tap, so the library has to be here before the tap.
+export const loaded = () => !!auth?.authStateReady && !!db;
+export const warm = () => lib().then(() => true, e => { account.problem = explain(e); return false; });
 const explain = e => {
   const c = String(e?.code || '');
   if (!navigator.onLine || c.includes('network') || c.includes('unavailable') || /import|fetch/i.test(e?.message || '')) return 'No internet. Your changes are safe on this device and will be saved to your account later.';
@@ -36,7 +39,7 @@ const keep = u => { account.user = { uid: u.uid, name: u.displayName || '', emai
 export async function signIn() {
   if (account.busy) return false; account.busy = true; account.problem = ''; tell();
   try {
-    await lib(); const provider = new F.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+    if (!loaded()) await lib(); const provider = new F.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
     const { user } = await F.signInWithPopup(auth, provider); if (get(BASE)?.uid !== user.uid) put(BASE, null); keep(user);
   } catch (e) { account.busy = false; if (!/popup-closed|cancelled/.test(e?.code || '')) account.problem = explain(e); tell(); return false; }
   account.busy = false; return sync();

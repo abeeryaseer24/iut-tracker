@@ -33,7 +33,7 @@ Signed in, a copy of your record is kept in Google's Firebase (Firestore, Mumbai
 
 ## Development
 
-Plain HTML, CSS and JavaScript modules, with no build step. The one library is Google's Firebase SDK, bundled in `vendor/` and downloaded only by people who sign in; `npm run vendor` rebuilds it. The web key in `src/cloud.js` is public by design: access is decided by `firestore.rules`.
+Plain HTML, CSS and JavaScript modules, with no build step. The one library is Google's Firebase SDK, bundled in `vendor/` and downloaded only when a sign-in button is shown; `npm run vendor` rebuilds it. The web key in `src/cloud.js` is public by design: access is decided by `firestore.rules`.
 
 ```
 npm start    # http://localhost:8080

@@ -8,7 +8,7 @@ import { partEditor, splitParts, tidy } from './edit.js';
 import { go, refresh } from '../app.js';
 import { unpack } from '../share.js';
 import { readBackup } from './settings.js';
-import { signIn, account } from '../cloud.js';
+import { signInBox } from './section.js';
 
 let step = 0, draft = null;
 const fresh = () => ({ dept: '', name: '', semester: 0, term: suggestTerm(today()), courses: null, from: '' });
@@ -34,7 +34,7 @@ const STEPS = [
   (d, next) => [...top(1, 'Which department are you in?'),
     h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) d.courses = null; d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
     h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, and it works without an account.'),
-    h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: async () => { const ok = await signIn(); if (state) { cancelSetup(); refresh(); } else toast(ok ? 'Signed in. There is no record in this account yet, so set it up here.' : account.problem || 'Sign-in was closed.'); } }, 'Sign in with Google')),
+    h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: () => signInBox(() => { if (state) { cancelSetup(); refresh(); } else toast('Signed in. This account has no record yet, so set it up here.'); }) }, 'Sign in with Google')),
     h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
   (d, next, back) => {
     const picks = h('div'), dates = h('details', { class: 'dates-box' }), nav = h('div'), body = h('div');

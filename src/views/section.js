@@ -10,7 +10,15 @@ import { useRoutine } from './setup.js';
 
 const home = () => location.href.split('#')[0];
 const linkOf = code => `${home()}#/section/${code}`;
-export const google = (label = 'Sign in with Google', then) => h('button', { type: 'button', class: 'btn', disabled: C.account.busy, onclick: async () => { if (await C.signIn()) { toast('Signed in. Your record is saved to your account.'); then?.(); } } }, C.account.busy ? 'Please wait' : label);
+export function google(label = 'Sign in with Google', then) {
+  const b = h('button', { type: 'button', class: 'btn', onclick: async () => {
+    if (!C.loaded()) { b.disabled = true; b.textContent = 'Please wait'; const ok = await C.warm(); b.disabled = false; b.textContent = label; if (!ok) toast(C.account.problem); return; }
+    if (await C.signIn()) { toast('Signed in. Your record is saved to your account.'); then?.(); } else if (C.account.problem) toast(C.account.problem); } }, label);
+  if (C.account.busy) { b.disabled = true; b.textContent = 'Please wait'; }
+  else if (!C.loaded() && navigator.onLine) { b.disabled = true; C.warm().then(() => { b.disabled = false; }); }
+  return b;
+}
+export function signInBox(done) { const d = dialog('Sign in', [h('p', null, 'Use the Google account you signed in with before. Your courses, attendance and marks come back to this device.'), h('div', { class: 'actions' }, google('Continue with Google', () => { d.close(); done(); }))]); }
 const problem = () => C.account.problem && h('p', { class: 'flag warn', role: 'status' }, C.account.problem);
 // Run something on the server and say so plainly if it did not work.
 export async function tryIt(work, done) { try { await work(); if (done) toast(done); return true; } catch (e) { toast(navigator.onLine ? e?.message === 'gone' ? 'This section was closed.' : 'That did not reach the server. Try again.' : 'No internet. This needs a connection.'); return false; } }
