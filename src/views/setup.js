@@ -1,7 +1,7 @@
 // First run: the questions on a glass sheet over the campus.
 import { DEPTS, clean, newCourse, set, state } from '../store.js';
 import { h, fill, field, select, stepper, number, plural, fix, toast } from '../ui.js';
-import { TERMS, suggestTerm, today, countWeeks, validDate } from '../calendar.js';
+import { TERMS, suggestTerm, today, countWeeks, validDate, shortDate, monthName } from '../calendar.js';
 import { DEFAULT_RULES } from '../calc.js';
 import { PLAN } from '../catalog.js';
 import { partEditor, splitParts, tidy } from './edit.js';
@@ -27,14 +27,24 @@ export function setupView() {
 const top = (n, title, text) => [n > 0 && h('p', { class: 'stepno' }, `Step ${n} of 4`), h('h2', { tabindex: -1 }, title), text && h('p', { class: 'muted' }, text)];
 const foot = (back, label, next, ready = true) => h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: !ready, onclick: next }, label), back && h('button', { type: 'button', class: 'btn plain', onclick: back }, 'Back'));
 
+const ordinal = n => `${n}${['st', 'nd', 'rd'][n - 1] || 'th'}`;
 const STEPS = [
   (d, next) => [...top(1, 'Which department are you in?'),
     h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) d.courses = null; d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
     h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, with no account. Your records stay on this device.'),
     h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
-  (d, next, back) => { const box = h('div'), dates = h('div'), draw = () => fill(box, h('div', { class: 'sems', role: 'group', 'aria-label': 'Semester' }, [1, 2, 3, 4, 5, 6, 7, 8].map(n => h('button', { type: 'button', 'aria-pressed': String(d.semester === n), onclick: () => { if (d.semester !== n) d.courses = null; d.semester = n; draw(); } }, n))), foot(back, 'Continue', () => { d.courses ||= fromPlan(d); next(); }, d.semester > 0 && validDate(d.term.start) && validDate(d.term.end) && d.term.end > d.term.start));
-    draw(); fill(dates, termEditor(d.term, draw));
-    return [...top(2, 'Which semester are you in?'), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Your name (optional)'), h('input', { type: 'text', value: d.name, maxlength: 40, autocomplete: 'name', oninput: e => { d.name = e.target.value; } })), dates, box]; },
+  (d, next, back) => {
+    const picks = h('div'), dates = h('details', { class: 'dates-box' }), nav = h('div'), body = h('div');
+    const ready = () => d.semester > 0 && d.term.end > d.term.start;
+    const pick = n => { if (d.semester !== n) d.courses = null; d.semester = n; draw(); };
+    const said = h('span'), draw = () => {
+      fill(picks, h('div', { class: 'years' }, [1, 2, 3, 4].map(y => h('div', { role: 'group', 'aria-label': `Year ${y}` }, h('span', null, `Year ${y}`), [2 * y - 1, 2 * y].map(n => h('button', { type: 'button', 'aria-pressed': String(d.semester === n), 'data-sem': n, onclick: () => pick(n) }, ordinal(n)))))));
+      fill(said, `${d.term.name}: ${shortDate(d.term.start)} to ${shortDate(d.term.end)}, ${d.term.weeks} weeks`);
+      fill(nav, foot(back, 'Continue', () => { d.courses ||= fromPlan(d); next(); }, ready()), !d.semester && h('p', { class: 'muted' }, 'Tap your semester to continue.'));
+    };
+    fill(body, termEditor(d.term, draw)); fill(dates, h('summary', null, h('b', null, 'Class dates'), said), body); draw();
+    return [...top(2, 'Which semester are you in?', 'Your semester at IUT, from 1st to 8th.'), picks, dates,
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Your name (optional)'), h('input', { type: 'text', value: d.name, maxlength: 40, autocomplete: 'name', oninput: e => { d.name = e.target.value; } })), nav]; },
   (d, next, back) => { const box = h('div'); const draw = () => {
     const on = d.courses.filter(c => c.on), group = (t, type) => { const l = d.courses.filter(c => c.type === type); return [l.length > 0 && h('h3', null, t), l.length > 0 && h('ul', { class: 'pick' }, l.map(c => pick(d, c, draw)))]; };
     const blank = type => { d.courses.push({ ...newCourse(type, type === 'lab' ? 1.5 : 3), title: '', on: true }); draw(); box.querySelectorAll('.pick input[type=text]').forEach(i => { if (!i.value) i.focus(); }); };
@@ -59,7 +69,7 @@ function pick(d, c, draw) {
 }
 export function termEditor(term, changed) {
   const box = h('div', { class: 'term' }), draw = () => { const date = (k, label) => field(label, h('input', { type: 'date', value: term[k], onchange: e => { if (!validDate(e.target.value)) return; term[k] = e.target.value; term.id = 'own'; if (term.end > term.start) term.weeks = countWeeks(term); draw(); changed?.(); } }));
-    fill(box, field('Semester', select(term.id, [...TERMS.map(t => [t.id, t.name]), ['own', 'Other dates']], v => { const t = TERMS.find(x => x.id === v); if (t) Object.assign(term, structuredClone(t)); else { term.id = 'own'; term.name = 'Semester'; } draw(); changed?.(); })),
+    fill(box, field('Dates to use', select(term.id, [...TERMS.map(t => [t.id, `${t.name}, from ${monthName(t.start)}`]), ['own', 'My own dates']], v => { const t = TERMS.find(x => x.id === v); if (t) Object.assign(term, structuredClone(t)); else { term.id = 'own'; term.name = 'Semester'; } draw(); changed?.(); })),
       h('div', { class: 'two' }, date('start', 'First day of classes'), date('end', 'Last day of classes')),
       h('div', { class: 'line' }, h('span', null, 'Weeks of classes'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Weeks of classes' }, [...new Set([14, 15, 16, term.weeks])].sort((a, b) => a - b).map(n => h('button', { type: 'button', 'aria-pressed': String(term.weeks === n), onclick: () => { term.weeks = n; draw(); changed?.(); } }, n)))),
       term.end <= term.start && h('p', { class: 'flag bad' }, 'The last day must come after the first.')); }; draw(); return box;
