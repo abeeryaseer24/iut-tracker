@@ -42,6 +42,8 @@ export function notices() {
     else if (a.state === 'edge') out.push([2, 'warn', a.missSafe === 0 ? `${name}: do not miss another class` : `${name}: you can miss one more class`, `One absence too many takes you below ${R.barred}%.`, link]);
     else if (a.held && a.shareNow === 1 && a.missFull === 0 && a.left) out.push([4, 'warn', `${name}: full attendance marks are at risk`, 'Missing the next class costs you marks.', link]);
   }
+  const unset = state.courses.filter(c => c.parts.some(p => p.perWeek > 0 && !p.days.length));
+  if (unset.length) out.push([3.5, '', unset.length === state.courses.length ? 'Set your class days' : `${plural(unset.length, 'course')} without class days`, 'Open a course, choose Edit course, and pick its days. Its classes then appear here by themselves.', unset.length === 1 ? `edit/${unset[0].id}` : 'courses']);
   const late = K.unmarked(state, K.addDays(now, -1));
   if (late.length) out.push([3, 'warn', `${plural(late.length, 'class', 'classes')} not marked`, `The earliest is ${K.longDate(late[0].date)}.`, () => showDay(late[0].date)]);
   const T = state.term, coming = [...T.breaks.map(b => [b.from, b.to, b.name]), ...(T.finals ? [[T.finals.from, T.finals.to, 'Semester final exams']] : []), ...T.holidays.map(x => [x.date, x.date, x.name]), [T.end, T.end, 'Last day of classes']].filter(([, to]) => to >= now).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, 3);

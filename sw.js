@@ -1,6 +1,6 @@
 // Works offline. The network is tried first so students always get the newest version; the saved copy is the fallback.
 // Raise VERSION with every release, and add new files to FILES.
-const VERSION = 'iut-tracker-1';
+const VERSION = 'iut-tracker-2';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'fonts/hanken-grotesk.woff2', 'img/iut.png', 'icons/32.png', 'icons/180.png', 'icons/192.png', 'icons/512.png',
   'img/campus.webp', 'img/campus-tall.webp',
   ...['main', 'app', 'calc', 'calendar', 'catalog', 'store', 'share', 'ui', 'install', 'views/today', 'views/courses', 'views/course', 'views/edit', 'views/setup', 'views/cgpa', 'views/calendar', 'views/leave', 'views/tasks', 'views/rules', 'views/settings'].map(f => `src/${f}.js`)];
