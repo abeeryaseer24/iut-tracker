@@ -18,7 +18,7 @@ export function google(label = 'Sign in with Google', then) {
   else if (!C.loaded() && navigator.onLine) { b.disabled = true; C.warm().then(() => { b.disabled = false; }); }
   return b;
 }
-export function signInBox(done) { const d = dialog('Sign in', [h('p', null, 'Use the Google account you signed in with before. Your courses, attendance and marks come back to this device.'), h('div', { class: 'actions' }, google('Continue with Google', () => { d.close(); done(); }))]); }
+export function signInBox(done) { const d = dialog('Sign in', [h('p', null, 'Use the Google account you signed in with before. Your courses, attendance and marks come back to this device.'), h('p', null, h('a', { href: 'privacy.html' }, 'Privacy policy')), h('div', { class: 'actions' }, google('Continue with Google', () => { d.close(); done(); }))]); }
 const problem = () => C.account.problem && h('p', { class: 'flag warn', role: 'status' }, C.account.problem);
 // Run something on the server and say so plainly if it did not work.
 export async function tryIt(work, done) { try { await work(); if (done) toast(done); return true; } catch (e) { toast(navigator.onLine ? e?.message === 'gone' ? 'This section was closed.' : 'That did not reach the server. Try again.' : 'No internet. This needs a connection.'); return false; } }
@@ -43,7 +43,7 @@ export function accountPanel() {
     h('p', null, 'Signed in as ', h('b', null, a.user.email || a.user.name), '. ', a.busy ? 'Saving to your account.' : a.at && !a.problem ? `Saved to your account ${ago(a.at)}.` : ''), problem(),
     h('div', { class: 'actions' }, a.problem.startsWith('You have been signed out') ? google() : h('button', { type: 'button', class: 'btn', disabled: a.busy, onclick: C.sync }, 'Save now'), h('button', { type: 'button', class: 'btn plain', disabled: a.busy, onclick: async () => { await C.signOut(); toast('Signed out. Your record is still on this device.'); } }, 'Sign out'),
       h('button', { type: 'button', class: 'link', onclick: () => confirmBox('Delete your account?', `The copy of your record on the server is deleted${C.isCR() ? `, and the section ${C.section.name} is closed for everyone` : ''}. What is on this device stays. Google will ask you to sign in once more to confirm. This cannot be undone.`, 'Delete account', () => { tryIt(C.deleteAccount, 'Account deleted'); }) }, 'Delete account'))]
-    : [h('p', null, 'Sign in to keep your record safe if you lose this phone, and to use it on more than one device. It is optional. Your CR and classmates cannot open your record. It is stored on Google’s Firebase, where the student who runs this tracker could reach it, and you can delete it at any time.'), problem(), h('div', { class: 'actions' }, google())]);
+    : [h('p', null, 'Sign in to keep your record safe if you lose this phone, and to use it on more than one device. It is optional. Your CR and classmates cannot open your record. It is stored on Google’s Firebase, where the student who runs this tracker could reach it, and you can delete it at any time. ', h('a', { href: 'privacy.html' }, 'Privacy policy')), problem(), h('div', { class: 'actions' }, google())]);
 }
 
 // ---- The CR's tools, also used on the Today page -----------------------------

@@ -1,5 +1,7 @@
 # IUT Academic Tracker
 
+[![Tests](https://github.com/abeeryaseer24/iut-tracker/actions/workflows/test.yml/badge.svg)](https://github.com/abeeryaseer24/iut-tracker/actions/workflows/test.yml)
+
 Attendance, marks and CGPA for students of the Islamic University of Technology, Gazipur.
 
 **Open it: https://iut-tracker.web.app/**
@@ -29,9 +31,7 @@ This is a student project, not an official IUT service. The official record is i
 
 ## Privacy
 
-Without an account, everything is stored in your own browser and nothing is sent to a server. Download a backup from Settings before clearing browser data or changing phones.
-
-Signed in, a copy of your record is kept in Google's Firebase (Firestore, Mumbai). The [database rules](firestore.rules) let only your own account read it: not your CR, not your classmates. Whoever runs the project could reach it through the Firebase console. A section holds the routine, changed classes and dates, never anyone's attendance or marks. You can delete your account and its copy in Settings. A problem report holds what you wrote, your account's ID, the page and your browser's name; only the person who runs the project can read it.
+Without an account, your record stays in your own browser. Signed in, a copy is kept in Google's Firebase, and the [database rules](firestore.rules) let only your own account open it. There are no ads and no visitor tracking. The [privacy policy](PRIVACY.md) has the details, including how to delete everything, and the [terms](TERMS.md) say what you can and cannot rely on.
 
 ## Development
 
@@ -40,6 +40,7 @@ Plain HTML, CSS and JavaScript modules, with no build step. The one library is G
 ```
 npm start    # http://localhost:8080
 npm test
+npm run pages    # after changing PRIVACY.md or TERMS.md
 npx firebase-tools deploy    # the site and the database rules
 ```
 
@@ -47,6 +48,10 @@ The site is served from Firebase Hosting. The old GitHub Pages address sends vis
 
 After a change, raise `VERSION` in `sw.js` so installed copies refresh.
 
+## Taking part
+
+Found a wrong course, date or rule? [Open an issue](https://github.com/abeeryaseer24/iut-tracker/issues/new/choose). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security problems go through the private route in [SECURITY.md](SECURITY.md). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Licence
 
-The code is under the [MIT licence](LICENSE); the bundled Firebase SDK is under Apache-2.0. The IUT name, crest and campus photographs belong to the Islamic University of Technology and are not covered by it. The typeface is [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License.
+Copyright 2026 Talha Yaseer Abeer. The code is under the [MIT licence](LICENSE). The IUT name, crest and campus photographs are not covered by it, and the typeface and the Firebase SDK have their own licences: see [THIRD-PARTY.md](THIRD-PARTY.md).

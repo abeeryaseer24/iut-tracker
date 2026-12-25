@@ -1,9 +1,12 @@
 {
   "name": "iut-tracker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Attendance, marks and CGPA tracker for students of the Islamic University of Technology",
   "type": "module",
   "license": "MIT",
+  "author": "Talha Yaseer Abeer",
+  "homepage": "https://iut-tracker.web.app/",
+  "repository": "github:abeeryaseer24/iut-tracker",
   "private": true,
-  "scripts": { "start": "node tools/serve.js", "test": "node --test", "vendor": "npm install --no-save firebase@13.5.1 esbuild && esbuild tools/firebase-entry.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=vendor/firebase.js" }
+  "scripts": { "start": "node tools/serve.js", "test": "node --test", "pages": "node tools/pages.js", "vendor": "npm install --no-save firebase@13.5.1 esbuild && esbuild tools/firebase-entry.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=vendor/firebase.js" }
 }

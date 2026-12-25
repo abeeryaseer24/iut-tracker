@@ -1,0 +1,25 @@
+name: Something is wrong
+description: A page, a calculation or saving does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out names, student IDs, marks and email addresses. For a security problem, use "Report a problem" in the tracker instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: Which page, and what you tapped
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPad, Safari

@@ -1,0 +1,22 @@
+name: A course, date or rule is wrong
+description: Something built in does not match what IUT published
+labels: [data]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Department and semester
+      placeholder: ME, semester 3
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What does the tracker show, and what should it be?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where does IUT say so?
+      placeholder: Link to the curriculum, notice or calendar

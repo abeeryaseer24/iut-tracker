@@ -44,7 +44,8 @@ const STEPS = [
     !state && recordList(),
     h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, and it works without an account.'),
     h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: () => signInBox(() => { if (state) { cancelSetup(); refresh(); } else toast('Signed in. This account has no record yet, so set it up here.'); }) }, 'Sign in with Google')),
-    h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
+    h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) })),
+    h('p', { class: 'muted' }, 'By using the tracker you accept the ', h('a', { href: 'terms.html' }, 'terms'), '. The ', h('a', { href: 'privacy.html' }, 'privacy policy'), ' says what is stored and where.')],
   (d, next, back) => {
     const picks = h('div'), dates = h('details', { class: 'dates-box' }), nav = h('div'), body = h('div');
     const tve = d.dept === 'TVE', years = semestersOf(d.dept) / 2, ready = () => d.semester > 0 && (!tve || d.spec) && d.term.end > d.term.start;

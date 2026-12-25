@@ -1,0 +1,10 @@
+name: An idea
+description: Something the tracker could do or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do, and what gets in the way now?
+    validations:
+      required: true

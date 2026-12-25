@@ -33,7 +33,7 @@ function shell(page, content) {
         h('nav', { class: 'menu', 'aria-label': 'Main' }, NAV.map(([p, t, i]) => h('a', { href: `#/${p}`, class: p === 'rules' ? 'wide-only' : '', 'aria-current': at === p ? 'page' : null }, icon(i, 24), h('span', null, t)))),
         h('p', { class: 'when' }, h('b', null, brk ? brk.name : week ? `Week ${week} of ${T.weeks}` : now < T.start ? 'Classes not started' : 'Classes finished'), h('span', { class: 'term' }, T.name))),
       h('div', null, h('main', { id: 'main', class: `wrap v-${page || 'today'}`, tabindex: -1 }, content),
-        h('footer', null, h('div', { class: 'wrap' }, h('p', null, 'Made by an IUT student. Not an official IUT service: your official record is in the SIS.'), h('p', null, h('a', { href: '#/rules' }, 'IUT rules'), h('button', { type: 'button', class: 'link', onclick: reportBox }, 'Report a problem'), h('a', { href: 'https://sis.iutoic-dhaka.edu/login', target: '_blank', rel: 'noopener' }, 'Open the SIS'), h('a', { href: 'https://github.com/abeeryaseer24/iut-tracker', target: '_blank', rel: 'noopener' }, 'Source code'))))))];
+        h('footer', null, h('div', { class: 'wrap' }, h('p', null, 'Made by an IUT student. Not an official IUT service: your official record is in the SIS.'), h('p', null, h('a', { href: '#/rules' }, 'IUT rules'), h('button', { type: 'button', class: 'link', onclick: reportBox }, 'Report a problem'), h('a', { href: 'https://sis.iutoic-dhaka.edu/login', target: '_blank', rel: 'noopener' }, 'Open the SIS'), h('a', { href: 'https://github.com/abeeryaseer24/iut-tracker', target: '_blank', rel: 'noopener' }, 'Source code'), h('a', { href: 'privacy.html' }, 'Privacy'), h('a', { href: 'terms.html' }, 'Terms'))))))];
 }
 
 let shown = null;

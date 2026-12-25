@@ -101,3 +101,11 @@ test('GPA needed for a target', () => {
   near(C.neededGpa(3.5, { credits: 0, gpa: null }, 20), 3.5); assert.equal(C.neededGpa(3, { credits: 10, gpa: 3 }, 0), null);
 });
 test('degree classes', () => { assert.equal(C.standingClass(3.75), 'First Class with Honours'); assert.equal(C.standingClass(3.74), 'First Class'); assert.equal(C.standingClass(2.99), 'Second Class'); });
+test('more than full marks counts as full and is pointed out', () => {
+  near(C.component({ kind: 'exam', weight: 30, got: 31, of: 30 }).earned, 30); assert.ok(C.tooHigh({ got: 31, of: 30 })); assert.ok(!C.tooHigh({ got: 30, of: 30 })); assert.ok(!C.tooHigh({ got: '', of: 30 }));
+});
+test('a total just under a grade is never shown as reaching it', () => { assert.equal(C.cut(79.96), 79.9); assert.equal(C.cut(80), 80); assert.equal(C.cut(0.1 + 0.2 + 79.7), 80); });
+test('a grade that needs a quiz replaced does not ask for more marks than are left', () => {
+  const s = { earned: 25, open: 50, ceiling: 80, rows: [] }, a = C.needs(s).find(n => n.grade === 'A+'); assert.equal(a.state, 'swap');
+  for (const n of C.needs(s)) if (n.state === 'open') assert.ok(n.percent <= 100 + 1e-9);
+});

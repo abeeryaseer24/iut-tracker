@@ -82,7 +82,8 @@ export function outlook({ held, attended, left }, rules) {
 // ---- Marks ------------------------------------------------------------------
 // A component is part of the 100: { id, name, weight, kind: 'att' | 'items' | 'exam', plan, best, items: [{ name, got, of, worth }] }
 const has = i => i && i.got !== '' && i.got != null && Number(i.of) > 0;
-const ratio = i => Math.max(0, Number(i.got) / Number(i.of));
+const ratio = i => Math.min(1, Math.max(0, Number(i.got) / Number(i.of))); // more than full marks is a slip, and counts as full
+export const tooHigh = i => has(i) && Number(i.got) > Number(i.of);
 
 export function component(c) {
   if (c.kind === 'exam') return has(c) ? { earned: ratio(c) * c.weight, open: 0 } : { earned: 0, open: c.weight };
@@ -120,6 +121,7 @@ export function needs(s) {
     const short = min - s.earned;
     if (short <= EPS) return { grade, min, point, state: 'done', marks: 0, percent: 0 };
     if (short > s.ceiling - s.earned + EPS || !s.open) return { grade, min, point, state: 'out', marks: short, percent: null };
+    if (short > s.open + EPS) return { grade, min, point, state: 'swap', marks: short, percent: null }; // only if a later quiz also takes a lower one's place
     return { grade, min, point, state: 'open', marks: short, percent: short / s.open * 100 };
   });
 }
@@ -131,6 +133,9 @@ export function projected(s, assume = null) {
   if (rate == null) return null;
   return Math.min(s.ceiling, s.earned + s.open * rate);
 }
+
+// A total for showing: cut, not rounded, so 79.96 never reads as 80 beside an A.
+export const cut = n => Math.floor(n * 10 + 1e-6) / 10;
 
 // ---- GPA --------------------------------------------------------------------
 export function gpa(list) { // [{ credit, point }]
