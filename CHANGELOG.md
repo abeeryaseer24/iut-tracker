@@ -3,6 +3,7 @@
 ## 1.1.1, 25 December 2026
 
 - Totals are rounded up to the next whole mark before the grade is given, so 79.1 is an A+.
+- Square corners throughout.
 
 ## 1.1.0, 25 December 2026
 
