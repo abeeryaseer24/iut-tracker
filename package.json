@@ -1,6 +1,6 @@
 {
   "name": "iut-tracker",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Attendance, marks and CGPA tracker for students of the Islamic University of Technology",
   "type": "module",
   "license": "MIT",

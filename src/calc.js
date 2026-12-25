@@ -4,7 +4,9 @@
 export const GRADES = [['A+', 80, 4], ['A', 75, 3.75], ['A-', 70, 3.5], ['B+', 65, 3.25], ['B', 60, 3], ['B-', 55, 2.75], ['C+', 50, 2.5], ['C', 45, 2.25], ['D', 40, 2], ['F', 0, 0]];
 export const POINTS = Object.fromEntries(GRADES.map(([g, , p]) => [g, p]));
 const EPS = 1e-9;
-export const gradeOf = total => GRADES.find(([, min]) => total >= min - EPS)[0];
+// A total is rounded up to the next whole mark before it is graded: 79.1 is an A+ and 79.0 an A.
+export const GRACE = .9;
+export const gradeOf = total => GRADES.find(([, min]) => total >= min - GRACE - EPS)[0];
 
 // ---- Attendance marks -------------------------------------------------------
 // range: full marks at `full`%, none at `zero`%, even steps between. table: the 2024 catalogue's bands.
@@ -118,7 +120,7 @@ export function standing(course, share = 1) {
 // For each grade: the average needed across everything still to come, or that it is certain or out of reach.
 export function needs(s) {
   return GRADES.filter(([g]) => g !== 'F').map(([grade, min, point]) => {
-    const short = min - s.earned;
+    const short = min - GRACE - s.earned;
     if (short <= EPS) return { grade, min, point, state: 'done', marks: 0, percent: 0 };
     if (short > s.ceiling - s.earned + EPS || !s.open) return { grade, min, point, state: 'out', marks: short, percent: null };
     if (short > s.open + EPS) return { grade, min, point, state: 'swap', marks: short, percent: null }; // only if a later quiz also takes a lower one's place
@@ -134,7 +136,7 @@ export function projected(s, assume = null) {
   return Math.min(s.ceiling, s.earned + s.open * rate);
 }
 
-// A total for showing: cut, not rounded, so 79.96 never reads as 80 beside an A.
+// A total for showing: cut, not rounded, so 79.06 never reads as 79.1 beside an A.
 export const cut = n => Math.floor(n * 10 + 1e-6) / 10;
 
 // ---- GPA --------------------------------------------------------------------

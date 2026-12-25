@@ -29,8 +29,8 @@ test('2024 table', () => {
   const t = { ...R, scale: 'table' };
   for (const [p, m] of [[100, 10], [95, 10], [94, 8], [90, 8], [89, 6], [85, 6], [84, 4], [80, 4], [75, 2], [74, 0]]) near(C.attShare(p, 100, t) * 10, m);
 });
-test('grade boundaries', () => {
-  for (const [m, g] of [[100, 'A+'], [80, 'A+'], [79.99, 'A'], [75, 'A'], [70, 'A-'], [65, 'B+'], [60, 'B'], [55, 'B-'], [50, 'C+'], [45, 'C'], [40, 'D'], [39.9, 'F'], [0, 'F']]) assert.equal(C.gradeOf(m), g);
+test('grade boundaries, with totals rounded up to the next whole mark', () => {
+  for (const [m, g] of [[100, 'A+'], [80, 'A+'], [79.9, 'A+'], [79.1, 'A+'], [79, 'A'], [75, 'A'], [74.1, 'A'], [74, 'A-'], [70, 'A-'], [65, 'B+'], [60, 'B'], [55, 'B-'], [50, 'C+'], [45, 'C'], [40, 'D'], [39.1, 'D'], [39, 'F'], [0, 'F']]) assert.equal(C.gradeOf(m), g);
 });
 const theory = (o = {}) => ({ id: 'c', parts: [{ id: 'p', perWeek: 2, every: 1 }], scheme: C.theoryScheme(), ...o });
 test('a 3-credit course meeting twice has 28 classes in 14 weeks and 30 in 15', () => {
@@ -69,7 +69,7 @@ test('marks before the final: what each grade needs', () => {
   const s = C.standing(marked([[15, 20], [15, 20], [15, 20], [15, 20]], [24, 30]), 1); // 10 + 22.5 + 24
   near(s.earned, 56.5); near(s.open, 30); near(s.ceiling, 86.5);
   const n = Object.fromEntries(C.needs(s).map(x => [x.grade, x]));
-  near(n['A+'].marks, 23.5); near(n['A+'].percent, 23.5 / 30 * 100); assert.equal(n['B-'].state, 'done'); near(n.B.marks, 3.5);
+  near(n['A+'].marks, 22.6); near(n['A+'].percent, 22.6 / 30 * 100); assert.equal(n['B-'].state, 'done'); near(n.B.marks, 2.6);
   const low = C.standing(marked([[5, 20], [5, 20], [5, 20], [5, 20]], [10, 30]), 0);
   assert.equal(C.needs(low)[0].state, 'out');
 });
@@ -104,7 +104,11 @@ test('degree classes', () => { assert.equal(C.standingClass(3.75), 'First Class 
 test('more than full marks counts as full and is pointed out', () => {
   near(C.component({ kind: 'exam', weight: 30, got: 31, of: 30 }).earned, 30); assert.ok(C.tooHigh({ got: 31, of: 30 })); assert.ok(!C.tooHigh({ got: 30, of: 30 })); assert.ok(!C.tooHigh({ got: '', of: 30 }));
 });
-test('a total just under a grade is never shown as reaching it', () => { assert.equal(C.cut(79.96), 79.9); assert.equal(C.cut(80), 80); assert.equal(C.cut(0.1 + 0.2 + 79.7), 80); });
+test('getting exactly the marks a grade needs earns that grade', () => {
+  const s = { earned: 41.3, open: 50, ceiling: 91.3, rows: [] };
+  for (const n of C.needs(s)) if (n.state === 'open') { assert.equal(C.gradeOf(s.earned + n.marks), n.grade); assert.notEqual(C.gradeOf(s.earned + n.marks - .01), n.grade); }
+});
+test('a shown total is cut, not rounded up', () => { assert.equal(C.cut(79.96), 79.9); assert.equal(C.cut(80), 80); assert.equal(C.cut(0.1 + 0.2 + 79.7), 80); });
 test('a grade that needs a quiz replaced does not ask for more marks than are left', () => {
   const s = { earned: 25, open: 50, ceiling: 80, rows: [] }, a = C.needs(s).find(n => n.grade === 'A+'); assert.equal(a.state, 'swap');
   for (const n of C.needs(s)) if (n.state === 'open') assert.ok(n.percent <= 100 + 1e-9);

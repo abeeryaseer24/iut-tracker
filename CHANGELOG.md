@@ -1,5 +1,9 @@
 # Changes
 
+## 1.1.1, 25 December 2026
+
+- Totals are rounded up to the next whole mark before the grade is given, so 79.1 is an A+.
+
 ## 1.1.0, 25 December 2026
 
 - The browser's Back button goes back one step during setup, and the department or semester can be changed later.

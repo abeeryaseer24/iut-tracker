@@ -1,7 +1,7 @@
 import { state, save } from '../store.js';
 import { h, fill, rail, verdict, codeOf, fix, number, select, plural, icon } from '../ui.js';
 import { act, att, forecast, go, shareFor } from '../app.js';
-import { standing, needs, projected, gradeOf, showPct, attShare, tooHigh, cut, POINTS } from '../calc.js';
+import { standing, needs, projected, gradeOf, showPct, attShare, tooHigh, cut, GRADES, POINTS } from '../calc.js';
 import { longDate, shortDate, DAYS } from '../calendar.js';
 
 const NAMES = { present: 'Present', late: 'Late', absent: 'Absent', cancelled: 'Not held' };
@@ -31,6 +31,8 @@ function attendancePanel(c) {
     a.left > 0 && h('div', { class: 'try' }, h('label', { for: 'miss' }, 'If I miss ', h('output', { id: 'missn' }, miss), ` of the ${a.left} left`), h('input', { id: 'miss', type: 'range', min: 0, max: a.left, value: miss, oninput: e => { miss = Number(e.target.value); document.getElementById('missn').textContent = miss; show(); } }), said));
 }
 
+// Says so when rounding is what earns the grade.
+const rounds = t => { const min = GRADES.find(([g]) => g === gradeOf(t))[1]; return t < min - 1e-9 ? `, which rounds up to ${min}` : ''; };
 const over = of => { const x = h('p', { class: 'over', role: 'status', hidden: true }, 'More than full marks. Check the numbers; it counts as full for now.'); x.of = of; return x; };
 function marksPanel(c, live) {
   const change = () => { save(); live(); };
@@ -72,9 +74,10 @@ function gradesPanel(c, body) {
     hasAtt && a.left > 0 && h('label', { class: 'inline' }, 'Count attendance marks ', select(best ? 'best' : 'now', [['now', `at today’s level (${fix(a.shareNow * (c.scheme.find(x => x.kind === 'att').weight))})`], ['best', `as if I attend everything left (${fix(a.shareBest * (c.scheme.find(x => x.kind === 'att').weight))})`]], v => { best = v === 'best'; gradesPanel(c, body); })),
     h('table', { class: 'grid needs' }, h('thead', null, h('tr', null, ['Grade', 'Total', full ? `Marks needed in the ${only.name.toLowerCase()}` : 'Marks needed from what is left', 'That is'].map(t => h('th', { scope: 'col' }, t)))),
       h('tbody', null, list.map(n => h('tr', { class: `n-${n.state}${n === top ? ' top' : ''}` }, h('th', { scope: 'row' }, n.grade, h('small', null, n.point.toFixed(2))), h('td', null, n.min), n.state === 'open' ? [h('td', null, inFinal(n)), h('td', null, `${Math.ceil(n.percent - 1e-6)}%`)] : h('td', { colspan: 2 }, n.state === 'done' ? 'Already certain' : n.state === 'swap' ? 'Only if a later quiz also replaces a lower one' : 'Out of reach'))))),
+    h('p', { class: 'muted' }, 'Totals are rounded up, so 79.1 counts as 80. IUT does not print this rule, so aim a little higher where you can.'),
     s.open > 1e-9 && h('div', { class: 'try' }, h('label', { for: 'rate' }, 'If I average ', h('output', { id: 'raten' }, `${fix(rate)}%`), ' in what is left, I finish on'), h('input', { id: 'rate', type: 'range', min: 0, max: 100, value: rate, oninput: e => { tryRate = Number(e.target.value); document.getElementById('raten').textContent = `${tryRate}%`; show(tryRate); } }), said));
   const f = forecast(c), head = document.getElementById('heading'); // the same sum as the CGPA page
-  if (head) fill(head, f.auto == null ? 'Enter a mark to see the grade you are heading for.' : s.open < 1e-9 ? [h('b', null, `Final total ${fix(cut(f.total))}, ${f.auto}`), '.'] : ['Heading for ', h('b', null, f.auto), `, about ${fix(cut(f.total))} of 100, if the rest goes like your marks so far.`]);
+  if (head) fill(head, f.auto == null ? 'Enter a mark to see the grade you are heading for.' : s.open < 1e-9 ? [h('b', null, `Final total ${fix(cut(f.total))}, ${f.auto}`), `${rounds(f.total)}.`] : ['Heading for ', h('b', null, f.auto), `, about ${fix(cut(f.total))} of 100${rounds(f.total)}, if the rest goes like your marks so far.`]);
   for (const x of document.querySelectorAll('#marks .over')) x.hidden = !tooHigh(x.of);
   for (const r of s.rows) { const o = document.querySelector(`[data-comp="${r.id}"]`); if (o) o.textContent = r.open < r.weight - 1e-9 || r.kind === 'att' ? `${fix(r.earned, 2)} of ${fix(r.weight - r.open, 2)}${r.open > 1e-9 ? `, ${fix(r.open, 2)} to come` : ''}` : `${fix(r.weight, 2)} to come`; }
   return base;
