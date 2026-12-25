@@ -15,6 +15,7 @@ It runs in the browser on any phone or computer, works without an account, works
 - **CGPA.** Projected GPA and CGPA, past semesters, and the GPA needed to reach a target.
 - **Dates.** The academic calendar, your weekly routine, quizzes and deadlines, with reminders you can put in your phone's calendar.
 - **Accounts, if you want one.** Sign in with Google to keep your record safe and use it on several devices. Changes made on two devices are brought together.
+- **More than one record.** A shared tablet can hold a record for each person, each with its own account, and a student can change department or semester without starting over.
 - **Sharing.** Send your section the course list and routine as a link. It never contains names, attendance or marks.
 - **Section updates, optional.** If a CR wants to, they can call off a class or post a quiz date once for everyone. The tracker does not depend on it, and each student can correct their own record.
 

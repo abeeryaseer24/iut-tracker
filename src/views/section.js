@@ -30,6 +30,13 @@ export function askWhich(theirs) {
       [['Keep this device’s', say('device'), 'plain'], ['Keep my account’s', say('account')]]).addEventListener('close', () => done(answer)); });
 }
 
+// Signing in with a different account than the record was saved to would put one person's record in another's account.
+export function askOwner(owner, user) {
+  return new Promise(done => { let yes = false;
+    dialog('Is this record yours?', [h('p', null, `It was saved to ${owner.email || 'another account'}. If you go on, it is copied into ${user.email || 'this account'}.`), h('p', null, 'If you are someone else, cancel and choose “Add another record” in Settings. Your record and theirs then stay apart.')],
+      [['Cancel', null, 'plain'], ['It is mine, go on', () => { yes = true; }]]).addEventListener('close', () => done(yes)); });
+}
+
 export function accountPanel() {
   const a = C.account;
   return h('section', { class: 'panel' }, h('h2', null, 'Account'), a.user ? [
@@ -102,9 +109,9 @@ export function welcomeView(arg) {
     if (state) return joinWith(wanted); // the account already had a record
     let r = null; const ok = await tryIt(async () => { if (await C.joinSection(wanted)) r = await unpack(C.section.routine); });
     if (!ok) return; if (!r) return toast('No section has that code. Check it with your CR.');
-    C.joinLater(wanted); useRoutine(r); go('setup');
+    C.joinLater(wanted); useRoutine(r); go('setup/2');
   };
   return h('div', { class: 'setup' }, h('div', { class: 'setup-side glass' }, h('p', { class: 'setup-head' }, h('img', { src: 'img/iut.png', width: 40, height: 58, alt: 'Islamic University of Technology' }), 'IUT Academic Tracker'), h('div', { class: 'setup-body' },
     h('h2', { tabindex: -1 }, 'Join your section'), h('p', null, 'Your courses and class days are filled in for you, and what the CR posts reaches you by itself: classes that are not held, extra classes and quiz dates.'), h('p', null, 'The CR and your classmates cannot see your attendance or marks.'), problem(),
-    h('div', { class: 'actions' }, a.user ? h('button', { type: 'button', class: 'btn', disabled: a.busy, onclick: next }, 'Continue') : google('Continue with Google', next), h('button', { type: 'button', class: 'btn plain', onclick: () => go('setup') }, 'Set up without joining')))));
+    h('div', { class: 'actions' }, a.user ? h('button', { type: 'button', class: 'btn', disabled: a.busy, onclick: next }, 'Continue') : google('Continue with Google', next), h('button', { type: 'button', class: 'btn plain', onclick: () => go('setup/0') }, 'Set up without joining')))));
 }

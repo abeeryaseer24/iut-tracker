@@ -1,24 +1,25 @@
 // Accounts, optional. Signed in, the record is kept in the student's own document and brought together with
 // the copy on this device. Google's library is downloaded only once a sign-in button is on the page.
-import { state, set, clean, save, uid } from './store.js';
+import { state, set, clean, save, uid, slot, frozen } from './store.js';
+import { others } from './records.js';
 import { merge, applySection } from './merge.js';
 import { pack } from './share.js';
 
 const CONFIG = { apiKey: 'AIzaSyDDwi1s2sR0785lGck9T3hfClksLj4nHaE', authDomain: 'iut-tracker.firebaseapp.com', projectId: 'iut-tracker', appId: '1:56852660087:web:21ba84c8117789633c2b72' };
-const BASE = 'iut-tracker-base', FLAG = 'iut-tracker-account', PEND = 'iut-tracker-join', SECTION = 'iut-tracker-section';
+const BASE = 'iut-tracker-base', FLAG = 'iut-tracker-account', PEND = 'iut-tracker-join', SECTION = 'iut-tracker-section', OWNER = 'iut-tracker-owner';
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* full: the next sync starts without it */ } };
+const put = (k, v) => { if (frozen) return; try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* full: the next sync starts without it */ } };
 
 export const account = { user: get(FLAG), busy: false, problem: '', at: 0 };
 export let section = get(SECTION); // the section as last read: { code, owner, name, routine, notes, dates }
 export const isCR = () => !!(section && account.user && section.owner === account.user.uid);
-let redraw = () => {}, choose = null, F = null, auth, db, ready, quiet = false, timer = 0, dirty = false, seen = 0;
+let redraw = () => {}, choose = null, mayMove = null, F = null, auth, db, ready, quiet = false, timer = 0, dirty = false, seen = 0;
 const tell = () => redraw();
 
 function lib() {
   return ready ||= (async () => {
     F = await import('../vendor/firebase.js');
-    const app = F.initializeApp(CONFIG);
+    const app = F.initializeApp(CONFIG, slot === 'main' ? undefined : `record-${slot}`); // each record on the device keeps its own sign-in
     auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver });
     db = F.getFirestore(app); await auth.authStateReady();
   })().catch(e => { ready = null; throw e; });
@@ -40,29 +41,33 @@ export async function signIn() {
   if (account.busy) return false; account.busy = true; account.problem = ''; tell();
   try {
     if (!loaded()) await lib(); const provider = new F.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
-    const { user } = await F.signInWithPopup(auth, provider); if (get(BASE)?.uid !== user.uid) put(BASE, null); keep(user);
+    const { user } = await F.signInWithPopup(auth, provider); const owner = get(OWNER), refuse = async why => { await F.signOut(auth).catch(() => {}); account.busy = false; account.problem = why; tell(); return false; };
+    if (others().some(r => r.account?.uid === user.uid)) return refuse('That account is already used by another record on this device. Open that record in Settings, under Records on this device.');
+    if (state && owner && owner.uid !== user.uid && !await mayMove?.(owner, user)) return refuse('');
+    if (get(BASE)?.uid !== user.uid) put(BASE, null); keep(user);
   } catch (e) { account.busy = false; if (!/popup-closed|cancelled/.test(e?.code || '')) account.problem = explain(e); tell(); return false; }
   account.busy = false; return sync();
 }
 // Leaves the record on this device; only the link to the account goes.
 export async function signOut() { clearTimeout(timer); if (dirty) await sync(); try { await lib(); await F.signOut(auth); } catch { /* offline: forgotten here anyway */ } forget(); tell(); }
-export function forget() { clearTimeout(timer); dirty = false; for (const k of [FLAG, BASE, SECTION, PEND]) put(k, null); account.user = null; account.problem = ''; account.at = 0; section = null; }
+export function forget() { clearTimeout(timer); dirty = false; if (account.user) put(OWNER, { uid: account.user.uid, email: account.user.email }); for (const k of [FLAG, BASE, SECTION, PEND]) put(k, null); account.user = null; account.problem = ''; account.at = 0; section = null; }
+export const forgetOwner = () => put(OWNER, null);
 // Deletes the account's copy and the account itself.
 export async function deleteAccount() {
   await lib(); if (!auth.currentUser) throw new Error('signed out');
   await F.reauthenticateWithPopup(auth, new F.GoogleAuthProvider()); // Google asks for a fresh sign-in before an account can go
   clearTimeout(timer); if (isCR()) await F.deleteDoc(F.doc(db, 'sections', section.code));
   await F.deleteDoc(F.doc(db, 'users', auth.currentUser.uid)); await F.deleteUser(auth.currentUser);
-  forget(); if (state?.section) { quiet = true; delete state.section; save(); quiet = false; } tell();
+  forget(); put(OWNER, null); if (state?.section) { quiet = true; delete state.section; save(); quiet = false; } tell();
 }
 
 const adopt = next => { quiet = true; set(next); quiet = false; };
 let running = null;
-export const sync = () => running ||= doSync().finally(() => { running = null; if (dirty && !account.problem) later(); });
+export const sync = () => frozen ? Promise.resolve(false) : running ||= doSync().finally(() => { running = null; if (dirty && !account.problem) later(); });
 async function doSync() {
   if (!account.user) return false; account.busy = true; clearTimeout(timer);
   try {
-    await lib(); const user = auth.currentUser; if (!user) { account.busy = false; account.problem = 'You have been signed out. Sign in again to keep saving to your account.'; tell(); return false; }
+    await lib(); const user = auth.currentUser; if (!user || user.uid !== account.user.uid) { account.busy = false; account.problem = 'You have been signed out. Sign in again to keep saving to your account.'; tell(); return false; }
     keep(user); const ref = F.doc(db, 'users', user.uid), stored = get(BASE), base = stored?.uid === user.uid ? stored.data : null;
     let theirs = null; const first = await F.getDoc(ref); if (first.exists()) try { theirs = clean(JSON.parse(first.data().data)); } catch { /* unreadable: this device's copy replaces it */ }
     if (state && theirs && !base && !theirs.courses.some(c => state.courses.some(x => x.id === c.id))) { // two unrelated records: only the student can say
@@ -123,8 +128,8 @@ export const noteId = uid;
 export async function sendReport(text, page) { await lib(); await F.setDoc(F.doc(db, 'reports', newCode() + newCode()), { uid: auth.currentUser.uid, text, page, browser: navigator.userAgent.slice(0, 250), at: F.serverTimestamp() }); }
 
 // ---- Start ------------------------------------------------------------------
-export function startCloud(draw, ask) {
-  redraw = draw; choose = ask;
+export function startCloud(draw, ask, askOwner) {
+  redraw = draw; choose = ask; mayMove = askOwner;
   addEventListener('saved', () => { if (quiet) return; if (!state) return; later(); });
   addEventListener('online', () => { if (account.user) sync(); });
   document.addEventListener('visibilitychange', () => { if (!account.user) return; if (document.hidden ? dirty : Date.now() - seen > 3e5) sync(); });

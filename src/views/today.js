@@ -1,3 +1,4 @@
+import { changeSetup } from './setup.js';
 import { state, uid } from '../store.js';
 import { h, icon, dialog, select, verdict, plural, codeOf } from '../ui.js';
 import { act, att, setMark, go, refresh, daysSinceBackup, ended } from '../app.js';
@@ -82,6 +83,7 @@ export function todayView() {
     h('div', { class: 'cols' },
       h('section', null,
         behind > 0 && h('p', { class: 'behind' }, h('span', null, `${plural(behind, 'earlier class is', 'earlier classes are')} not marked.`), h('a', { class: 'btn plain', href: '#/catchup' }, 'Catch up')),
+        !state.log.length && h('p', { class: 'muted' }, `You are set up as ${state.profile.dept}, semester ${state.profile.semester}. `, h('button', { type: 'button', class: 'link', onclick: changeSetup }, 'Change')),
         h('h2', null, 'Classes'),
         date > now && list.length > 0 && h('p', { class: 'muted' }, 'This day has not come yet. Mark it only if you already know, for example a class called off in advance.'),
         list.length > 0 && h('ul', { class: 'klasses' }, list.map(row)),

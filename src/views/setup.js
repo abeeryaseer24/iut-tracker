@@ -1,6 +1,6 @@
 // First run: the questions on a glass sheet over the campus.
 import { DEPTS, SPECS, clean, newCourse, semestersOf, set, state } from '../store.js';
-import { h, fill, field, select, stepper, number, plural, fix, toast } from '../ui.js';
+import { h, fill, field, select, stepper, number, plural, fix, toast, confirmBox } from '../ui.js';
 import { TERMS, suggestTerm, today, countWeeks, validDate, shortDate, monthName } from '../calendar.js';
 import { DEFAULT_RULES } from '../calc.js';
 import { planFor } from '../catalog.js';
@@ -9,21 +9,30 @@ import { go, refresh } from '../app.js';
 import { unpack } from '../share.js';
 import { readBackup } from './settings.js';
 import { signInBox } from './section.js';
+import { codeKey } from '../merge.js';
+import { recordList } from './records.js';
 
-let step = 0, draft = null;
+let draft = null;
 const fresh = () => ({ dept: '', spec: '', name: '', semester: 0, term: suggestTerm(today()), courses: null, from: '' });
-const fromPlan = d => planFor(d.dept, d.semester, d.spec).map(({ row: [code, title, type, credit], on }) => ({ ...newCourse(type, credit, { code, title }), on }));
+const sameAs = d => d.redo && state && d.dept === state.profile.dept && d.semester === state.profile.semester && (d.spec || '') === (state.profile.spec || '');
+const fromPlan = d => {
+  if (sameAs(d)) return state.courses.map(c => ({ ...structuredClone(c), on: true }));
+  return planFor(d.dept, d.semester, d.spec).map(({ row: [code, title, type, credit], on }) => {
+    const old = d.redo && code && state?.courses.find(c => codeKey(c) === codeKey({ code }) && c.title === title); // in both lists: keep its marks. Departments reuse codes, so the title counts too
+    return old ? { ...structuredClone(old), on: true } : { ...newCourse(type, credit, { code, title }), on };
+  });
+};
 
-export function useRoutine(r) { draft = { ...fresh(), ...r, name: state?.profile.name || '', courses: r.courses.map(c => ({ ...c, on: true })), from: 'link' }; step = 2; }
-export function setupView() {
-  draft ||= fresh(); const d = draft, box = h('div', { class: 'setup-body' });
-  const next = () => { step++; draw(); }, back = () => { step--; draw(); };
-  const draw = () => {
-    document.documentElement.dataset.dept = d.dept || 'IUT';
-    fill(box, STEPS[step](d, next, back)); if (box.isConnected) { scrollTo(0, 0); box.querySelector('h2')?.focus(); }
-  };
-  const view = h('div', { class: 'setup' }, h('div', { class: 'setup-side glass' }, h('p', { class: 'setup-head' }, h('img', { src: 'img/iut.png', width: 40, height: 58, alt: 'Islamic University of Technology' }), 'IUT Academic Tracker'), box));
-  draw(); return [view];
+export function useRoutine(r) { draft = { ...fresh(), ...r, name: state?.profile.name || '', courses: r.courses.map(c => ({ ...c, on: true })), from: 'link' }; }
+// Each step has its own address, so the browser's Back button and the swipe on a phone go back one step.
+export function setupView(arg) {
+  draft ||= fresh(); const d = draft, box = h('div', { class: 'setup-body' }), step = Math.min(Math.max(0, parseInt(arg, 10) || 0), d.courses ? 3 : d.dept ? 1 : 0);
+  const next = () => go(`setup/${step + 1}`), back = () => go(`setup/${step - 1}`);
+  document.documentElement.dataset.dept = d.dept || 'IUT'; fill(box, STEPS[step](d, next, back));
+  if (step) setTimeout(() => box.querySelector('h2')?.focus({ preventScroll: true }));
+  const bar = [step > 0 && !(step === 1 && d.next) && h('button', { type: 'button', class: 'link', onclick: back }, step === 1 ? 'Change department' : 'Go back'), state?.courses.length > 0 && h('button', { type: 'button', class: 'link', onclick: () => { cancelSetup(); go(''); } }, 'Cancel, keep my record as it is')].filter(Boolean);
+  const view = h('div', { class: 'setup' }, h('div', { class: 'setup-side glass' }, h('p', { class: 'setup-head' }, h('img', { src: 'img/iut.png', width: 40, height: 58, alt: 'Islamic University of Technology' }), 'IUT Academic Tracker'), bar.length > 0 && h('p', { class: 'setup-bar' }, bar), box));
+  return [view];
 }
 const top = (n, title, text) => [n > 0 && h('p', { class: 'stepno' }, `Step ${n} of 4`), h('h2', { tabindex: -1 }, title), text && h('p', { class: 'muted' }, text)];
 const foot = (back, label, next, ready = true) => h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: !ready, onclick: next }, label), back && h('button', { type: 'button', class: 'btn plain', onclick: back }, 'Back'));
@@ -32,6 +41,7 @@ const ordinal = n => `${n}${['st', 'nd', 'rd'][n - 1] || 'th'}`;
 const STEPS = [
   (d, next) => [...top(1, 'Which department are you in?'),
     h('div', { class: 'depts' }, Object.entries(DEPTS).map(([k, v]) => h('button', { type: 'button', 'data-dept': k, onclick: () => { if (d.dept !== k) { d.courses = null; d.spec = ''; if (d.semester > semestersOf(k)) d.semester = 0; } d.dept = k; next(); } }, h('b', null, k), h('span', null, v.name)))),
+    !state && recordList(),
     h('p', { class: 'muted' }, 'Track attendance, marks and CGPA by IUT’s rules. Free, and it works without an account.'),
     h('p', null, 'Used the tracker before? ', h('button', { type: 'button', class: 'link', onclick: () => signInBox(() => { if (state) { cancelSetup(); refresh(); } else toast('Signed in. This account has no record yet, so set it up here.'); }) }, 'Sign in with Google')),
     h('label', { class: 'link file' }, 'Restore from a backup file', h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target.files[0]) }))],
@@ -77,15 +87,20 @@ export function termEditor(term, changed) {
       h('div', { class: 'line' }, h('span', null, 'Weeks of classes'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Weeks of classes' }, [...new Set([14, 15, 16, term.weeks])].sort((a, b) => a - b).map(n => h('button', { type: 'button', 'aria-pressed': String(term.weeks === n), onclick: () => { term.weeks = n; draw(); changed?.(); } }, n)))),
       term.end <= term.start && h('p', { class: 'flag bad' }, 'The last day must come after the first.')); }; draw(); return box;
 }
-function finish(d) {
-  const courses = d.courses.filter(c => c.on).map(({ on, ...c }) => tidy(c)), now = today();
-  set(clean({ profile: { name: d.name.trim(), dept: d.dept, semester: d.semester, spec: d.spec }, term: d.term, rules: d.rules || DEFAULT_RULES, since: now > d.term.start ? now : d.term.start, courses, log: [], tasks: [], past: state?.past || [], target: state?.target ?? '', saved: 0 }));
-  navigator.storage?.persist?.().catch(() => {}); draft = null; step = 0; go('');
+function finish(d, sure) {
+  const courses = d.courses.filter(c => c.on).map(({ on, ...c }) => tidy(c)), now = today(), ids = new Set(courses.map(c => c.id));
+  const old = d.redo && state, log = old ? old.log.filter(r => ids.has(r.course)) : [], lost = old ? old.log.length - log.length : 0, kept = old && old.courses.some(c => ids.has(c.id));
+  if (lost && !sure) return confirmBox('Change your courses?', `${plural(lost, 'marked class belongs', 'marked classes belong')} to courses that are not in the new list, and will be deleted. Courses in both lists keep theirs.`, 'Change them', () => finish(d, true));
+  const past = old && !old.past.some(p => p.gpa !== '' || p.courses) ? [] : (state?.past || []).slice(0, d.semester - 1);
+  set(clean({ profile: { name: d.name.trim(), dept: d.dept, semester: d.semester, spec: d.spec }, term: d.term, rules: d.rules || DEFAULT_RULES, since: kept ? old.since : now > d.term.start ? now : d.term.start, courses, log, tasks: old ? old.tasks : [], past, target: state?.target ?? '', saved: old ? old.saved : 0, ...(sameAs(d) && old.section && { section: old.section }) }));
+  navigator.storage?.persist?.().catch(() => {}); draft = null; go('');
 }
+// Chose the wrong department or semester: go through setup again. Nothing changes until the last step.
+export function changeSetup() { const p = state.profile; draft = { ...fresh(), dept: p.dept, spec: p.spec || '', name: p.name, semester: p.semester, term: structuredClone(state.term), rules: state.rules, redo: true }; go('setup/0'); }
 // Next semester: keep the student and their past results, choose courses again.
-export function startAt(profile, semester) { draft = { ...fresh(), dept: profile.dept, spec: profile.spec || '', name: profile.name, semester }; step = 1; go('setup'); }
+export function startAt(profile, semester) { draft = { ...fresh(), dept: profile.dept, spec: profile.spec || '', name: profile.name, semester, next: true }; go('setup/1'); }
 export async function join(code) {
   try { useRoutine(await unpack(code)); return true; } catch { toast('That link is damaged. Ask for it to be sent again.'); return false; }
 }
 export const inSetup = () => !!draft;
-export const cancelSetup = () => { draft = null; step = 0; };
+export const cancelSetup = () => { draft = null; };

@@ -3,7 +3,12 @@
 import { theoryScheme, labScheme, projectScheme, usualMeetings, DEFAULT_RULES, POINTS } from './calc.js';
 import { suggestTerm, validDate, today } from './calendar.js';
 
-const KEY = 'iut-tracker';
+export const KEY = 'iut-tracker', SLOT = 'iut-tracker-slot';
+// Which of the device's records is open. A tab left on another one must never write over it.
+const slotNow = () => { try { return localStorage.getItem(SLOT) || 'main'; } catch { return 'main'; } };
+export const slot = slotNow();
+export let frozen = false;
+export const freeze = () => { frozen = true; };
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const DEPTS = {
   EEE: { name: 'Electrical and Electronic Engineering', title: 'Department of Electrical and Electronic Engineering' },
@@ -83,6 +88,7 @@ export function load() {
 }
 export const saveFailed = () => broken;
 export function save() {
+  if (frozen) return; if (slotNow() !== slot) { frozen = true; location.reload(); return; }
   try { if (state) localStorage.setItem(KEY, JSON.stringify(state)); else localStorage.removeItem(KEY); broken = false; } catch { broken = true; }
   dispatchEvent(new Event('saved'));
 }
@@ -91,4 +97,4 @@ export const snapshot = () => JSON.stringify(state);
 export function restore(text) { state = JSON.parse(text); save(); }
 export const newCourse = (type, credit, more = {}) => cleanCourse({ id: uid(), type, credit, parts: [{ id: 'main', ...usualMeetings(type, credit) }], scheme: defaultScheme(type), ...more });
 // Another tab or window of the app changed the data: follow it instead of overwriting it.
-export const follow = fn => addEventListener('storage', e => { if (e.key === KEY) { load(); fn(); } });
+export const follow = fn => addEventListener('storage', e => { if (frozen) return; if (slotNow() !== slot) { frozen = true; location.reload(); } else if (e.key === KEY) { load(); fn(); } });

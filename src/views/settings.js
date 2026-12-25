@@ -1,11 +1,13 @@
 import { state, set, clean, save, DEPTS, SPECS, semestersOf } from '../store.js';
 import { h, fill, field, select, number, dialog, confirmBox, toast, download, fix, plural } from '../ui.js';
 import { act, forecast, go, refresh, daysSinceBackup } from '../app.js';
-import { termEditor, startAt } from './setup.js';
+import { termEditor, startAt, changeSetup } from './setup.js';
+import { recordsPanel } from './records.js';
+import { others } from '../records.js';
 import { reminderFile, shortDate, today, validDate } from '../calendar.js';
 import { pack } from '../share.js';
 import { prompt, installed, steps } from '../install.js';
-import { account, signOut } from '../cloud.js';
+import { account, signOut, forgetOwner } from '../cloud.js';
 import { accountPanel } from './section.js';
 import { reportBox } from './report.js';
 
@@ -39,8 +41,11 @@ export function settingsView() {
   const from = h('input', { type: 'date', onchange: e => { hol.from = e.target.value; to.min = e.target.value; } }), to = h('input', { type: 'date', onchange: e => { hol.to = e.target.value; } }), hol = { name: '', from: '', to: '' }, b = daysSinceBackup();
   const own = state.term.breaks.concat(state.term.holidays.map(x => ({ ...x, from: x.date, to: x.date, day: true })));
   return [h('h1', null, 'Settings'),
-    h('section', { class: 'panel' }, h('h2', null, 'You'), h('div', { class: 'two' }, field('Name', h('input', { type: 'text', value: p.name, maxlength: 40, autocomplete: 'name', oninput: e => { p.name = e.target.value; keep(); } })), field('Department', select(p.dept, Object.entries(DEPTS).map(([k, v]) => [k, v.name]), v => act(null, () => { p.dept = v; p.semester = Math.min(p.semester, semestersOf(v)); if (v !== 'TVE') delete p.spec; }))), p.dept === 'TVE' && field('Specialization', select(p.spec || '', [...(p.spec ? [] : [['', 'Choose one']]), ...SPECS], v => act(null, () => { p.spec = v; }))), field('Semester', select(p.semester, Array.from({ length: semestersOf(p.dept) }, (_, i) => [i + 1, `Semester ${i + 1}`]), v => act(null, () => { p.semester = Number(v); })))),
-      h('button', { type: 'button', class: 'btn', onclick: finishSemester }, 'Finish this semester')),
+    h('section', { class: 'panel' }, h('h2', null, 'You'), field('Name', h('input', { type: 'text', value: p.name, maxlength: 40, autocomplete: 'name', oninput: e => { p.name = e.target.value; keep(); } })),
+      h('p', null, h('b', null, `${DEPTS[p.dept].name}, semester ${p.semester}`), p.spec ? `, ${SPECS.find(([k]) => k === p.spec)[1].toLowerCase()} specialization` : ''),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn plain', onclick: changeSetup }, 'Change department or semester'),
+      h('button', { type: 'button', class: 'btn', onclick: finishSemester }, 'Finish this semester'))),
+    recordsPanel(),
     h('section', { class: 'panel' }, h('h2', null, 'Appearance'), field('Colours', select(theme(), [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], v => { try { if (v === 'auto') localStorage.removeItem('iut-tracker-theme'); else localStorage.setItem('iut-tracker-theme', v); } catch { /* storage closed */ } dispatchEvent(new Event('theme')); refresh(); }))),
     accountPanel(),
     h('section', { class: 'panel' }, h('h2', null, 'Semester dates'), termEditor(state.term, keep),
@@ -53,5 +58,5 @@ export function settingsView() {
     h('section', { class: 'panel' }, h('h2', null, 'Reminder'), h('p', null, 'Add an 8 pm reminder on class days to your phone’s own calendar. It stops when classes end.'), h('button', { type: 'button', class: 'btn plain', onclick: () => download('attendance-reminder.ics', reminderFile(state, '20:00', home()), 'text/calendar') }, 'Get the reminder')),
     !installed() && h('section', { class: 'panel' }, h('h2', null, 'Install'), h('p', null, 'Put the tracker on your home screen. It opens like an app and works without internet.'), h('button', { type: 'button', class: 'btn', onclick: install }, 'Install the tracker')),
     h('section', { class: 'panel' }, h('h2', null, 'Help'), h('p', null, 'Something wrong, confusing or missing? Say so and it can be fixed.'), h('button', { type: 'button', class: 'btn plain', onclick: reportBox }, 'Report a problem')),
-    h('section', { class: 'panel' }, h('h2', null, 'Start over'), h('p', null, `Erase everything the tracker has saved on this device.${account.user ? ' You are signed out, and the copy in your account stays.' : ''}`), h('button', { type: 'button', class: 'btn danger', onclick: () => confirmBox('Erase everything?', `Your courses, attendance, marks and past results will be deleted from this device. ${account.user ? 'The copy in your account stays, and comes back when you sign in.' : 'This cannot be undone.'}`, 'Erase everything', async () => { if (account.user) await signOut(); set(null); go('setup'); refresh(); }) }, 'Erase everything'))];
+    h('section', { class: 'panel' }, h('h2', null, 'Remove this record'), h('p', null, `Erase the open record from this device${others().length ? '. The other records here stay' : ' and start again'}.${account.user ? ' You are signed out, and the copy in your account stays.' : ''}`), h('button', { type: 'button', class: 'btn danger', onclick: () => confirmBox('Remove this record?', `Its courses, attendance, marks and past results will be deleted from this device. ${account.user ? 'The copy in your account stays, and comes back when you sign in.' : 'This cannot be undone.'}`, 'Remove this record', async () => { if (account.user) await signOut(); forgetOwner(); set(null); go('setup/0'); refresh(); }) }, 'Remove this record'))];
 }

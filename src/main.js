@@ -13,7 +13,7 @@ import { routineView } from './views/routine.js';
 import { rulesView } from './views/rules.js';
 import { settingsView } from './views/settings.js';
 import { setupView, join, inSetup, cancelSetup } from './views/setup.js';
-import { sectionView, welcomeView, askWhich } from './views/section.js';
+import { sectionView, welcomeView, askWhich, askOwner } from './views/section.js';
 import { leave, arrive } from './move.js';
 import { reportBox } from './views/report.js';
 import { catchupView } from './views/catchup.js';
@@ -40,14 +40,14 @@ let shown = null;
 function draw(moved) {
   let [page = '', arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
   if (page === 'move') { arrive(arg).then(said => { history.replaceState(null, '', '#/'); draw(true); toast(said); }); return; }
-  if (page === 'join') { join(arg).then(ok => { history.replaceState(null, '', ok ? '#/setup' : '#/'); draw(true); }); return; }
+  if (page === 'join') { join(arg).then(ok => { history.replaceState(null, '', ok ? '#/setup/2' : '#/'); draw(true); }); return; }
   const invited = !state && page === 'section' && cleanCode(arg);
   if (invited) { shown = null; document.documentElement.dataset.dept = 'IUT'; fill(app, welcomeView(arg)); document.title = 'Join your section | IUT Academic Tracker'; return; }
   if (!state) page = 'setup'; else if (page === 'setup' && !inSetup()) page = ''; else if (page !== 'setup' && inSetup() && state.courses.length) cancelSetup(); else if (inSetup() && !state.courses.length) page = 'setup';
   if (page !== 'setup' && !(page in VIEWS)) page = '';
   const same = shown === `${page}/${arg}` && moved !== true, y = scrollY, focus = document.activeElement?.dataset?.focus;
   shown = `${page}/${arg}`;
-  if (page === 'setup') { fill(app, setupView()); document.title = 'IUT Academic Tracker'; }
+  if (page === 'setup') { fill(app, setupView(arg)); document.title = 'IUT Academic Tracker'; }
   else { document.documentElement.dataset.dept = state.profile.dept; const c = VIEWS[page](decodeURIComponent(arg)); if (location.hash.replace(/^#\/?/, '').split('/')[0] !== page && page) return; fill(app, shell(page, c)); document.title = `${TITLES[page]} | IUT Academic Tracker`; }
   document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'dark' ? '#14191c' : getComputedStyle(document.documentElement).getPropertyValue('--head').trim();
   if (same) { scrollTo(0, y); if (focus) document.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else { scrollTo(0, 0); }
@@ -59,5 +59,5 @@ let last = today(); document.addEventListener('visibilitychange', () => { if (!d
 draw(true);
 // The account answers in its own time: do not redraw over an open dialog or something being typed.
 const calm = () => { const f = document.activeElement; if (document.querySelector('dialog[open]') || (f && f.matches('main input:not([type=checkbox]), main textarea, main select'))) return; if (!inSetup()) draw(); };
-gone.then(left => { if (!left) startCloud(calm, askWhich); });
+gone.then(left => { if (!left) startCloud(calm, askWhich, askOwner); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
