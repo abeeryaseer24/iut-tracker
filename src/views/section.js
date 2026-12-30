@@ -2,7 +2,7 @@
 import { state } from '../store.js';
 import { h, dialog, field, select, codeOf, plural, toast, confirmBox } from '../ui.js';
 import { act, go, refresh } from '../app.js';
-import { codeKey, findCourse } from '../merge.js';
+import { codeKey, findCourse, takeDays } from '../merge.js';
 import { pack, unpack } from '../share.js';
 import * as K from '../calendar.js';
 import * as C from '../cloud.js';
@@ -76,7 +76,7 @@ async function takeRoutine() {
   let r; try { r = await unpack(C.section.routine); } catch { return toast('The routine could not be read. Ask the CR to post it again.'); }
   const days = r.courses.map(c => [c, state.courses.find(x => codeKey(x) === codeKey(c))]), found = days.filter(([, x]) => x), extra = days.filter(([, x]) => !x).map(([c]) => c);
   dialog('Use the CR’s routine?', [h('p', null, `The class days, times and rooms of ${plural(found.length, 'course')} are replaced by the CR’s. Your attendance and marks stay.`), extra.length > 0 && h('p', null, `Added to your courses: ${extra.map(codeOf).join(', ')}.`)], [['Cancel', null, 'plain'], ['Use it', () => act('Routine updated', () => {
-    for (const [c, mine] of found) for (const p of c.parts) { const q = mine.parts.find(x => (x.name || '') === (p.name || '')) || (mine.parts.length === 1 && c.parts.length === 1 && mine.parts[0]); if (!q) continue; for (const k of ['days', 'perWeek', 'every', 'phase', 'count', 'times', 'room']) if (p[k] === undefined) delete q[k]; else q[k] = structuredClone(p[k]); }
+    for (const [c, mine] of found) takeDays(mine, c);
     state.courses.push(...extra);
   })]]);
 }

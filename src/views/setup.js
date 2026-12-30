@@ -4,7 +4,7 @@ import { h, fill, field, select, stepper, number, plural, fix, toast, confirmBox
 import { TERMS, suggestTerm, today, countWeeks, validDate, shortDate, monthName } from '../calendar.js';
 import { DEFAULT_RULES } from '../calc.js';
 import { planFor } from '../catalog.js';
-import { partEditor, splitParts, tidy } from './edit.js';
+import { MEETINGS, classEditor, meeting, setMeeting, splitParts, tidy } from './edit.js';
 import { go, refresh } from '../app.js';
 import { unpack } from '../share.js';
 import { readBackup } from './settings.js';
@@ -70,7 +70,7 @@ const STEPS = [
     return [...top(3, 'Check your courses', d.from ? 'These came with the link.' : d.dept === 'TVE' ? `This is semester ${d.semester} in the published three-year BSc curriculum. Tick the specialization courses and labs you are taking; the rest are ticked for you.` : planFor(d.dept, d.semester).length ? `This is semester ${d.semester} in the published ${d.dept} curriculum. Untick what you are not taking, and change how often each one meets if yours is different.` : `How many courses do you have? You can name them now or later.`), box]; },
   (d, next, back) => { const on = d.courses.filter(c => c.on && c.parts.some(p => p.perWeek)); const started = today() > d.term.start;
     return [...top(4, 'Class days and attendance so far', `Both are optional. Set your class days and each day’s classes appear by themselves.${started ? ' If you know how many classes you have already had, enter them so your percentage starts right.' : ''}`),
-      on.map((c, i) => h('details', { class: 'course-box', open: i === 0 }, h('summary', null, h('b', null, c.code || c.title), c.code && h('span', null, c.title)), c.parts.map(p => partEditor(c, p, d.term, () => {}, { before: started })))),
+      on.map((c, i) => h('details', { class: 'course-box', open: i === 0 }, h('summary', null, h('b', null, c.code || c.title), c.code && h('span', null, c.title)), classEditor(c, d.term, () => {}, { before: started }))),
       foot(back, 'Start tracking', () => finish(d))]; },
 ];
 function pick(d, c, draw) {
@@ -78,7 +78,7 @@ function pick(d, c, draw) {
   return h('li', { class: c.on ? '' : 'off' }, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: c.on, 'aria-label': `Taking ${c.code || c.title || 'this course'}`, onchange: e => { c.on = e.target.checked; draw(); } }),
     c.code ? h('span', null, h('b', null, c.code), h('small', null, c.title)) : h('input', { type: 'text', value: c.title, placeholder: 'Course code or title', 'aria-label': 'Course code or title', maxlength: 90, oninput: e => { c.title = e.target.value; } })),
     c.on && h('div', { class: 'pick-set' }, h('label', null, 'Credits', number(c.credit, v => { c.credit = Number(v) || 0; }, { max: 20, step: .25, onchange: draw })),
-      c.type === 'lab' ? [select(p.every, [[1, 'every week'], [2, 'every other week']], v => { for (const x of c.parts) { x.every = Number(v); x.perWeek = 1; } }, { 'aria-label': 'How often it meets' }), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sets, onchange: e => splitParts(c, e.target.checked) }), h('span', null, 'Hardware and software'))]
+      c.type === 'lab' ? [sets ? select(meeting(c), meeting(c) === 'own' ? [...MEETINGS, ['own', 'Set separately']] : MEETINGS, v => { if (v !== 'own') setMeeting(c, v); }, { class: 'meet', 'aria-label': 'How the hardware and software labs meet' }) : select(p.every, [[1, 'every week'], [2, 'every other week']], v => { p.every = Number(v); p.perWeek = 1; p.days = p.days.slice(0, 1); }, { 'aria-label': 'How often it meets' }), h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: sets, onchange: e => { splitParts(c, e.target.checked); draw(); } }), h('span', null, 'Hardware and software'))]
         : c.type === 'theory' && h('span', { class: 'per' }, stepper(p.perWeek, v => { p.perWeek = v; }, { max: 7, label: `classes a week, ${c.code || c.title}` }), 'a week')));
 }
 export function termEditor(term, changed) {

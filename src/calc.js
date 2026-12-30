@@ -44,8 +44,8 @@ export function toRecover(attended, held, left, limit) {
 const VALUE = { present: 1, absent: 0 };
 const worth = (status, late) => status === 'late' ? late : VALUE[status] ?? 0;
 
-// Sittings expected over the semester. A lab every other week meets in half the weeks.
-export const planned = (part, weeks) => part.total ?? Math.round((part.every === 2 ? Math.ceil(weeks / 2) : weeks) * part.perWeek * (part.count || 1));
+// Sittings expected over the semester. A lab every other week meets in half the weeks; in an odd number, the one that starts first gets the extra.
+export const planned = (part, weeks) => part.total ?? Math.round((part.every === 2 ? (part.phase === 0 ? Math.floor : Math.ceil)(weeks / 2) : weeks) * part.perWeek * (part.count || 1));
 
 // Counts for every part (hardware and software labs are separate parts) and for the course as a whole.
 export function attendance(course, log, weeks, rules = DEFAULT_RULES, ended = false) {

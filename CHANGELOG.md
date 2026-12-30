@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.0, 30 December 2026
+
+- Hardware and software labs can take turns: one this week on its day, the other next week on another day. Set it during setup, on the routine page or on the course's edit page.
+- Joining the two labs into one again keeps the attendance of both.
+
 ## 1.1.1, 25 December 2026
 
 - Totals are rounded up to the next whole mark before the grade is given, so 79.1 is an A+.

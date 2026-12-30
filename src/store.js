@@ -69,13 +69,18 @@ export function cleanRules(r = {}) {
   return { ...DEFAULT_RULES, scale: r.scale === 'table' ? 'table' : 'range', full, zero: Math.min(zero, full - 1), barred: num(r.barred, 0, 100, 85), late: num(r.late, 0, 1, 1) };
 }
 export const cleanPast = p => ({ id: id(p.id), name: text(p.name, 40), credits: num(p.credits, 0, 60, ''), gpa: num(p.gpa, 0, 4, ''), ...(Array.isArray(p.courses) && { courses: list(p.courses, 30).map(c => ({ code: text(c.code, 30), title: text(c.title), credit: num(c.credit, 0, 20, 0), grade: isGrade(c.grade) ? c.grade : '' })) }) });
+// Marks of a lab part that no longer exists go to the course's first part, so joining two labs into one loses nothing.
+export function rehome(log, courses) {
+  const at = new Map(courses.map(c => [c.id, c.parts]));
+  return log.filter(r => r && at.has(r.course)).map(r => at.get(r.course).some(p => p.id === r.part) ? r : { ...r, part: at.get(r.course)[0].id });
+}
 const STATUS = ['present', 'absent', 'late', 'cancelled'];
 export function clean(s) {
   if (!s || typeof s !== 'object' || !isDept(s.profile?.dept)) return null;
-  const courses = list(s.courses, 40).map(cleanCourse), known = new Set(courses.flatMap(c => c.parts.map(p => `${c.id}/${p.id}`)));
+  const courses = list(s.courses, 40).map(cleanCourse), log = rehome(list(s.log, 5000), courses);
   const seen = new Set();
   return { v: 1, profile: { name: text(s.profile.name, 40), dept: s.profile.dept, semester: int(s.profile.semester, 1, semestersOf(s.profile.dept), 1), ...cleanSpec(s.profile.dept, s.profile.spec) }, term: cleanTerm(s.term), rules: cleanRules(s.rules), since: validDate(s.since) ? s.since : cleanTerm(s.term).start, courses,
-    log: list(s.log, 5000).filter(r => validDate(r.date) && STATUS.includes(r.status) && known.has(`${r.course}/${r.part}`) && typeof r.id === 'string' && r.id.length < 90 && !seen.has(r.id) && seen.add(r.id)).map(r => ({ id: r.id, date: r.date, course: r.course, part: r.part, status: r.status, count: int(r.count, 1, 4, 1), ...(r.extra && { extra: true }), ...(r.by === 'cr' && { by: 'cr' }) })),
+    log: log.filter(r => validDate(r.date) && STATUS.includes(r.status) && typeof r.id === 'string' && r.id.length < 90 && !seen.has(r.id) && seen.add(r.id)).map(r => ({ id: r.id, date: r.date, course: r.course, part: r.part, status: r.status, count: int(r.count, 1, 4, 1), ...(r.extra && { extra: true }), ...(r.by === 'cr' && { by: 'cr' }) })),
     tasks: list(s.tasks, 200).filter(t => validDate(t.date)).map(t => ({ id: id(t.id), date: t.date, kind: TASKS.includes(t.kind) ? t.kind : 'Other', title: text(t.title, 60), course: courses.some(c => c.id === t.course) ? t.course : '', done: t.done === true })),
     past: list(s.past, 12).map(cleanPast), target: num(s.target, 0, 4, ''), saved: num(s.saved, 0, 1e14, 0), ...(/^[a-z2-9]{10}$/.test(s.section) && { section: s.section }) };
 }

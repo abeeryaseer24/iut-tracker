@@ -75,6 +75,13 @@ export function nextPair(term, day, from) {
   return out;
 }
 
+// The week the student is in, or the next one with classes. At a weekend that is the week ahead.
+export function weekAhead(term, from) {
+  for (let d = from < term.start ? term.start : from; d <= term.end; d = addDays(d, 1)) { const n = dow(d) % 6 && classWeek(term, d); if (n) return { monday: mondayOf(d), phase: n % 2, now: mondayOf(d) === mondayOf(from) }; }
+  return null;
+}
+export function nextOn(part, term, from) { for (let d = from < term.start ? term.start : from; d <= term.end; d = addDays(d, 1)) if (meetsOn(part, term, d)) return d; return null; }
+
 // An evening reminder on class days, as a file any phone calendar can open.
 export function reminderFile(state, time = '20:00', url = '') {
   const days = [...new Set(state.courses.flatMap(c => c.parts.flatMap(p => p.days || [])))].sort();

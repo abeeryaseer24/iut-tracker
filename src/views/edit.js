@@ -1,20 +1,20 @@
-import { state, cleanCourse, cleanPart, newCourse, defaultScheme } from '../store.js';
+import { state, rehome, cleanCourse, cleanPart, newCourse, defaultScheme } from '../store.js';
 import { h, fill, field, select, number, stepper, confirmBox, fix, plural } from '../ui.js';
 import { act, go } from '../app.js';
-import { planned, SCHEMES, theoryScheme } from '../calc.js';
-import { DAYS, WEEK, nextPair, shortDate, today } from '../calendar.js';
+import { planned, usualMeetings, SCHEMES, theoryScheme } from '../calc.js';
+import { DAYS, WEEK, longDate, nextOn, nextPair, shortDate, today, weekAhead } from '../calendar.js';
 import { ELECTIVES, PLAN, POOL } from '../catalog.js';
 
 // Class days, how often, and what has already happened. Used for a new profile and for editing one course.
-export function partEditor(course, part, term, changed, { days = true, before = true, times = false, brief = false } = {}) {
+export function partEditor(course, part, term, changed, { days = true, before = true, times = false, brief = false, turns = false } = {}) {
   const box = h('div', { class: 'part' });
   const draw = () => {
-    const set = fn => v => { fn(v); draw(); changed(); }, auto = planned({ ...part, total: undefined }, term.weeks), pair = part.every === 2 && part.days.length === 1 ? nextPair(term, part.days[0], today()) : [];
+    const set = fn => v => { fn(v); draw(); changed(); }, auto = planned({ ...part, total: undefined }, term.weeks), pair = !turns && part.every === 2 && part.days.length === 1 ? nextPair(term, part.days[0], today()) : [];
     fill(box, course.parts.length > 1 && h('h4', null, part.name),
       !brief && h('div', { class: 'line' }, h('span', null, 'Classes a week'), part.every === 2 ? h('b', null, 'One every other week') : stepper(part.perWeek, set(n => { part.perWeek = n; if (part.days.length > n) part.days = part.days.slice(0, n); }), { max: 7, label: 'classes a week' })),
-      course.type !== 'theory' && h('div', { class: 'line' }, h('span', null, 'Meets'), h('div', { class: 'seg', role: 'group', 'aria-label': 'How often it meets' }, [[1, 'Every week'], [2, 'Every other week']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(part.every === v), onclick: () => { part.every = v; if (v === 2) { part.perWeek = 1; part.days = part.days.slice(0, 1); } draw(); changed(); } }, t)))),
+      course.type !== 'theory' && !turns && h('div', { class: 'line' }, h('span', null, 'Meets'), h('div', { class: 'seg', role: 'group', 'aria-label': 'How often it meets' }, [[1, 'Every week'], [2, 'Every other week']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(part.every === v), onclick: () => { part.every = v; if (v === 2) { part.perWeek = 1; part.days = part.days.slice(0, 1); } draw(); changed(); } }, t)))),
       !brief && h('div', { class: 'line' }, h('span', null, `Total in ${term.weeks} weeks`), stepper(part.total ?? auto, set(n => { if (n === auto) delete part.total; else part.total = n; }), { max: 150, label: 'classes in the semester' })),
-      days && [h('div', { class: 'line' }, h('span', null, 'Class days'), h('div', { class: 'days', role: 'group', 'aria-label': 'Class days' }, WEEK.map(d => h('button', { type: 'button', 'aria-pressed': String(part.days.includes(d)), 'aria-label': DAYS[d], onclick: () => { if (part.days.includes(d)) part.days = part.days.filter(x => x !== d); else part.days = part.every === 2 ? [d] : [...part.days, d]; if (part.every !== 2 && part.days.length > part.perWeek) part.perWeek = part.days.length; draw(); changed(); } }, DAYS[d].slice(0, 3))))),
+      days && [h('div', { class: 'line' }, h('span', null, turns ? 'Class day' : 'Class days'), h('div', { class: 'days', role: 'group', 'aria-label': 'Class days' }, WEEK.map(d => h('button', { type: 'button', 'aria-pressed': String(part.days.includes(d)), 'aria-label': DAYS[d], onclick: () => { if (part.days.includes(d)) part.days = part.days.filter(x => x !== d); else part.days = part.every === 2 ? [d] : [...part.days, d]; if (part.every !== 2 && part.days.length > part.perWeek) part.perWeek = part.days.length; draw(); changed(); } }, DAYS[d].slice(0, 3))))),
         pair.length === 2 && h('div', { class: 'line' }, h('span', null, 'Your next one is on'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Next lab date' }, pair.map(p => h('button', { type: 'button', 'aria-pressed': String(part.phase === p.phase), onclick: () => { part.phase = p.phase; draw(); changed(); } }, shortDate(p.date))))),
         times && part.days.length > 0 && h('div', { class: 'line' }, h('span', null, 'Starts at (optional)'), h('div', { class: 'times' }, WEEK.filter(d => part.days.includes(d)).map(d => h('label', null, DAYS[d].slice(0, 3), h('input', { type: 'time', value: part.times?.[d] || '', onchange: e => { part.times = { ...part.times, [d]: e.target.value }; changed(); } }))))),
         times && (!brief || part.days.length > 0) && h('label', { class: 'line' }, h('span', null, 'Room (optional)'), h('input', { type: 'text', class: 'room', maxlength: 30, value: part.room || '', oninput: e => { part.room = e.target.value; changed(); } })),
@@ -23,9 +23,38 @@ export function partEditor(course, part, term, changed, { days = true, before = 
   }; draw(); return box;
 }
 export const twoParts = course => course.parts.length > 1;
-export function splitParts(course, on) { // hardware and software labs are counted apart and marked together
-  const p = course.parts[0];
-  course.parts = on ? [cleanPart({ ...p, id: p.id, name: 'Hardware' }), cleanPart({ ...p, id: 'sw', name: 'Software', days: [], base: null, total: undefined })] : [cleanPart({ ...p, name: '' })];
+// Hardware and software labs are counted apart and marked together. Most take turns: one this week, the other the next.
+export function splitParts(course, on) {
+  const [p, q] = course.parts;
+  if (on) { course.parts = [cleanPart({ ...p, name: 'Hardware', total: undefined }), cleanPart({ ...p, id: 'sw', name: 'Software', days: [], times: null, base: null, total: undefined })]; setMeeting(course, 'turns'); return; }
+  const sum = k => (p.base?.[k] || 0) + (q?.base?.[k] || 0);
+  course.parts = [cleanPart({ ...p, name: '', total: undefined, ...usualMeetings(course.type, course.credit), base: { held: sum('held'), attended: sum('attended') } })];
+}
+export function meeting(course) {
+  const [p, q] = course.parts; if (!q || course.parts.length > 2) return 'own';
+  return p.every === 1 && q.every === 1 ? 'weekly' : p.every === 2 && q.every === 2 ? p.phase !== q.phase ? 'turns' : 'together' : 'own';
+}
+export function setMeeting(course, how) {
+  const [p, q] = course.parts;
+  for (const x of course.parts) { x.every = how === 'weekly' ? 1 : 2; x.perWeek = Math.max(1, how === 'weekly' ? x.days.length : 1); if (how !== 'weekly') x.days = x.days.slice(0, 1); delete x.total; }
+  if (how === 'turns' && p.phase === q.phase) { p.phase = 1; q.phase = 0; } if (how === 'together') q.phase = p.phase;
+}
+export const MEETINGS = [['turns', 'Take turns, one each week'], ['weekly', 'Both every week'], ['together', 'Both in the same week, every other week']];
+
+// Everything about when a course meets. A lab can be split here into hardware and software.
+export function classEditor(course, term, changed, options = {}) {
+  const box = h('div', { class: 'classes' }); let own = false;
+  const draw = () => {
+    const two = course.parts.length === 2, how = own ? 'own' : meeting(course), turns = course.type === 'lab' && two && how === 'turns', week = turns && weekAhead(term, today()), next = h('p', { class: 'muted next-labs' });
+    const tell = () => { if (!turns || options.days === false) return; const list = course.parts.map(p => [p.name, nextOn(p, term, today())]).filter(([, d]) => d).sort((a, b) => a[1] < b[1] ? -1 : 1); next.textContent = list.length ? `Next: ${list.map(([n, d]) => `${n} on ${longDate(d)}`).join(', then ')}.` : ''; };
+    const touch = () => { tell(); changed(); };
+    fill(box, course.type === 'lab' && [
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: twoParts(course), onchange: e => { splitParts(course, e.target.checked); own = false; draw(); changed(); } }), h('span', null, 'Has separate hardware and software labs', h('small', null, 'Each keeps its own day and count. Attendance marks use both together.'))),
+      two && h('div', { class: 'line' }, h('span', null, 'How they meet'), select(how, [...MEETINGS, ['own', 'Set each one separately']], v => { own = v === 'own'; if (!own) setMeeting(course, v); draw(); changed(); }, { class: 'meet', 'aria-label': 'How the hardware and software labs meet' })),
+      week && h('div', { class: 'line' }, h('span', null, week.now ? 'This week is' : `The week of ${shortDate(week.monday)} is`), h('div', { class: 'seg', role: 'group', 'aria-label': 'Which lab comes first' }, course.parts.map((p, i) => h('button', { type: 'button', 'aria-pressed': String(p.phase === week.phase), onclick: () => { p.phase = week.phase; course.parts[1 - i].phase = 1 - week.phase; draw(); changed(); } }, p.name))))],
+      course.parts.map(p => partEditor(course, p, term, touch, { ...options, turns })), next);
+    tell();
+  }; draw(); return box;
 }
 export function tidy(course) { for (const p of course.parts) { if (p.base) { p.base.held = Math.max(p.base.held, p.base.attended); if (!p.base.held) delete p.base; } } return cleanCourse(course); }
 
@@ -45,7 +74,7 @@ export function editView(id) {
   const old = state.courses.find(c => c.id === id), c = old ? structuredClone(old) : newCourse('theory', 3), problem = h('p', { class: 'flag bad', role: 'alert', hidden: true });
   if (!old && id !== 'new') { go('courses'); return []; }
   const parts = h('div'), marks = h('div'), nothing = () => {};
-  const drawParts = () => fill(parts, c.type === 'lab' && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: twoParts(c), onchange: e => { splitParts(c, e.target.checked); drawParts(); } }), h('span', null, 'Has separate hardware and software labs', h('small', null, 'Each keeps its own count. Attendance marks use both together.'))), c.parts.map(p => partEditor(c, p, state.term, nothing, { times: true })));
+  const drawParts = () => fill(parts, classEditor(c, state.term, nothing, { times: true }));
   const drawMarks = () => fill(marks, schemeEditor(c, nothing)); drawParts(); drawMarks();
   const known = [...(PLAN[state.profile.dept] || []).flat(), ...(ELECTIVES[state.profile.dept] || []), ...(state.profile.dept === 'TVE' && POOL[state.profile.spec] || []).flat()].filter(r => r[0]);
   const title = h('input', { type: 'text', value: c.title === 'Untitled course' ? '' : c.title, maxlength: 90, oninput: e => { c.title = e.target.value; } }), credit = number(c.credit, v => { c.credit = Number(v) || 0; }, { max: 20 });
@@ -56,7 +85,7 @@ export function editView(id) {
     h('form', { class: 'form', onsubmit: e => { e.preventDefault();
       const t = c.scheme.reduce((s, x) => s + Number(x.weight || 0), 0), wrong = !(c.code.trim() || (c.title.trim() && c.title !== 'Untitled course')) ? 'Give the course a code or a title.' : !(c.credit > 0) ? 'Set the credits.' : Math.abs(t - 100) > .01 ? `The marks split adds up to ${fix(t, 2)}. It must be 100.` : '';
       problem.hidden = !wrong; problem.textContent = wrong; if (wrong) { problem.scrollIntoView({ block: 'center' }); return; }
-      if (c.title === 'Untitled course') c.title = c.code; const next = tidy(c); act(old ? 'Course saved' : 'Course added', () => { if (old) { Object.assign(old, next); if (!next.expect) delete old.expect; if (next.late == null) delete old.late; const keep = new Set(next.parts.map(p => p.id)); state.log = state.log.filter(r => r.course !== id || keep.has(r.part)); } else state.courses.push(next); }); go(`course/${next.id}`); } },
+      if (c.title === 'Untitled course') c.title = c.code; const next = tidy(c); act(old ? 'Course saved' : 'Course added', () => { if (old) { Object.assign(old, next); if (!next.expect) delete old.expect; if (next.late == null) delete old.late; state.log = rehome(state.log, state.courses); } else state.courses.push(next); }); go(`course/${next.id}`); } },
       h('div', { class: 'two' }, field('Course code', code), field('Title', title), field('Credits', credit), field('Type', type)), h('datalist', { id: 'codes' }, known.map(r => h('option', { value: r[0] }, r[1]))),
       h('h2', null, 'Classes'), parts,
       h('div', { class: 'line' }, h('span', null, 'Coming late counts as'), select(c.late ?? 'same', [['same', 'the same as other courses'], [1, 'present'], [.5, 'half'], [0, 'absent']], v => { if (v === 'same') delete c.late; else c.late = Number(v); })),
