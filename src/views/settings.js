@@ -43,7 +43,7 @@ export function settingsView() {
   return [h('h1', null, 'Settings'),
     h('section', { class: 'panel' }, h('h2', null, 'You'), field('Name', h('input', { type: 'text', value: p.name, maxlength: 40, autocomplete: 'name', oninput: e => { p.name = e.target.value; keep(); } })),
       h('p', null, h('b', null, `${DEPTS[p.dept].name}, semester ${p.semester}`), p.spec ? `, ${SPECS.find(([k]) => k === p.spec)[1].toLowerCase()} specialization` : ''),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn plain', onclick: changeSetup }, 'Change department or semester'),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn plain', onclick: changeSetup }, 'Change department or semester'), h('a', { class: 'btn plain', href: '#/routine' }, 'Edit routine'),
       h('button', { type: 'button', class: 'btn', onclick: finishSemester }, 'Finish this semester'))),
     recordsPanel(),
     h('section', { class: 'panel' }, h('h2', null, 'Appearance'), field('Colours', select(theme(), [['auto', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], v => { try { if (v === 'auto') localStorage.removeItem('iut-tracker-theme'); else localStorage.setItem('iut-tracker-theme', v); } catch { /* storage closed */ } dispatchEvent(new Event('theme')); refresh(); }))),

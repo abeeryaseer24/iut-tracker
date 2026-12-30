@@ -8,7 +8,7 @@ const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob
 
 export function routineOf(state) {
   return { dept: state.profile.dept, semester: state.profile.semester, spec: state.profile.spec, term: state.term, rules: state.rules,
-    courses: state.courses.map(c => ({ ...c, expect: undefined, parts: c.parts.map(p => ({ ...p, base: undefined })), scheme: c.scheme.map(s => ({ ...s, ...(s.kind !== 'att' && { got: undefined }), ...(s.items && { items: [] }) })) })) };
+    courses: state.courses.map(c => ({ ...c, expect: undefined, parts: c.parts.map(p => ({ ...p, base: undefined, old: undefined })), scheme: c.scheme.map(s => ({ ...s, ...(s.kind !== 'att' && { got: undefined }), ...(s.items && { items: [] }) })) })) };
 }
 export async function zip(value) {
   const raw = new TextEncoder().encode(JSON.stringify(value));

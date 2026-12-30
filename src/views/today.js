@@ -93,6 +93,7 @@ export function todayView() {
           open > 1 && date <= now && h('button', { type: 'button', class: 'btn', onclick: () => act(`${open} classes marked present`, () => { for (const p of planned) if (!p.record) state.log.push({ id: p.id, date, course: p.course.id, part: p.part.id, status: 'present', count: p.part.count || 1 }); }) }, open === planned.length ? 'Present in all' : 'Present in the rest'),
           state.courses.length > 0 && h('button', { type: 'button', class: 'btn plain', onclick: () => addClass(date) }, 'Add an extra class'),
           state.courses.length > 0 && h('a', { class: 'btn plain', href: '#/leave' }, 'Plan time off'),
+          state.courses.some(c => c.parts.some(p => p.days.length)) && h('a', { class: 'btn plain', href: '#/routine' }, 'Edit routine'),
           planned.length > 0 && h('button', { type: 'button', class: 'btn plain', onclick: () => act('No classes on this day', () => { T.holidays.push({ date, name: 'No classes' }); state.log = state.log.filter(r => !planned.some(p => p.id === r.id)); }) }, 'No classes this day'),
           mine && h('button', { type: 'button', class: 'btn plain', onclick: () => act('Classes are back on this day', () => { T.holidays = T.holidays.filter(x => x.date !== date); }) }, 'Classes were held after all')),
         state.courses.length > 0 && comingUp(date > now ? date : now)),

@@ -26,7 +26,7 @@ export const twoParts = course => course.parts.length > 1;
 // Hardware and software labs are counted apart and marked together. Most take turns: one this week, the other the next.
 export function splitParts(course, on) {
   const [p, q] = course.parts;
-  if (on) { course.parts = [cleanPart({ ...p, name: 'Hardware', total: undefined }), cleanPart({ ...p, id: 'sw', name: 'Software', days: [], times: null, base: null, total: undefined })]; setMeeting(course, 'turns'); return; }
+  if (on) { course.parts = [cleanPart({ ...p, name: 'Hardware', total: undefined }), cleanPart({ ...p, id: 'sw', name: 'Software', days: [], times: null, base: null, old: null, total: undefined })]; setMeeting(course, 'turns'); return; }
   const sum = k => (p.base?.[k] || 0) + (q?.base?.[k] || 0);
   course.parts = [cleanPart({ ...p, name: '', total: undefined, ...usualMeetings(course.type, course.credit), base: { held: sum('held'), attended: sum('attended') } })];
 }
@@ -87,7 +87,7 @@ export function editView(id) {
       problem.hidden = !wrong; problem.textContent = wrong; if (wrong) { problem.scrollIntoView({ block: 'center' }); return; }
       if (c.title === 'Untitled course') c.title = c.code; const next = tidy(c); act(old ? 'Course saved' : 'Course added', () => { if (old) { Object.assign(old, next); if (!next.expect) delete old.expect; if (next.late == null) delete old.late; state.log = rehome(state.log, state.courses); } else state.courses.push(next); }); go(`course/${next.id}`); } },
       h('div', { class: 'two' }, field('Course code', code), field('Title', title), field('Credits', credit), field('Type', type)), h('datalist', { id: 'codes' }, known.map(r => h('option', { value: r[0] }, r[1]))),
-      h('h2', null, 'Classes'), parts,
+      h('h2', null, 'Classes'), old?.parts.some(p => p.days.length) && h('p', { class: 'muted' }, 'Days changed here count for the whole semester. If the routine changed part way, use ', h('a', { href: '#/routine' }, 'Edit routine'), '.'), parts,
       h('div', { class: 'line' }, h('span', null, 'Coming late counts as'), select(c.late ?? 'same', [['same', 'the same as other courses'], [1, 'present'], [.5, 'half'], [0, 'absent']], v => { if (v === 'same') delete c.late; else c.late = Number(v); })),
       h('h2', null, 'Marks split'), marks, problem,
       h('div', { class: 'actions' }, h('button', { class: 'btn' }, old ? 'Save course' : 'Add course'), h('a', { class: 'btn plain', href: old ? `#/course/${id}` : '#/courses' }, 'Cancel'),

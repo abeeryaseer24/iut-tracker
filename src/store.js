@@ -36,11 +36,13 @@ const list = (v, max = 60) => Array.isArray(v) ? v.slice(0, max).filter(x => x &
 
 export const TASKS = ['Quiz', 'Assignment', 'Lab report', 'Presentation', 'Viva', 'Mid-semester exam', 'Semester final exam', 'Other'];
 export const validTime = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const timesOf = p => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].filter(d => validTime(p.times?.[d])).map(d => [d, p.times[d]]));
+const daysOf = p => Array.isArray(p.days) ? [...new Set(p.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [];
 export function cleanPart(p = {}) {
-  const times = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].filter(d => validTime(p.times?.[d])).map(d => [d, p.times[d]])), room = text(p.room, 30).trim();
+  const times = timesOf(p), old = list(p.old, 20).filter(o => validDate(o?.to)).sort((a, b) => a.to < b.to ? -1 : 1).map(o => ({ to: o.to, days: daysOf(o), every: o.every === 2 ? 2 : 1, phase: o.phase === 0 ? 0 : 1, ...(Object.keys(timesOf(o)).length && { times: timesOf(o) }) })), room = text(p.room, 30).trim();
   const held = num(p.base?.held, 0, 300, 0);
   return { id: id(p.id), name: text(p.name, 30), perWeek: int(p.perWeek, 0, 14, 1), every: p.every === 2 ? 2 : 1, phase: p.phase === 0 ? 0 : 1, count: int(p.count, 1, 4, 1),
-    days: Array.isArray(p.days) ? [...new Set(p.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [],
+    days: daysOf(p), ...(old.length && { old }),
     ...(Object.keys(times).length && { times }), ...(room && { room }),
     ...(num(p.total, 0, 300, null) != null && { total: int(p.total, 0, 300, 0) }),
     ...(held && { base: { held, attended: num(p.base.attended, 0, held, 0) } }) };

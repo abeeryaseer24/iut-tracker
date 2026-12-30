@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0, 30 December 2026
+
+- Edit routine is on the Today, Calendar, Settings and course pages.
+- A routine can change from a date: the weeks before it stay as they were.
+- Marks that no longer fit the routine can be moved to the right day or lab, and a mark can be switched between hardware and software.
+
 ## 1.2.0, 30 December 2026
 
 - Hardware and software labs can take turns: one this week on its day, the other next week on another day. Set it during setup, on the routine page or on the course's edit page.

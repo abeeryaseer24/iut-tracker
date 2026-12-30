@@ -43,12 +43,38 @@ export function classWeek(term, d) {
 }
 export const countWeeks = term => { let n = 0; for (let m = mondayOf(term.start); m <= term.end; m = addDays(m, 7)) if ([0, 1, 2, 3, 4].some(i => { const x = addDays(m, i); return x >= term.start && x <= term.end && !breakOn(term, x); })) n++; return n; };
 
-export const meetsOn = (part, term, d) => (part.days || []).includes(dow(d)) && isClassDay(term, d) && (part.every !== 2 || classWeek(term, d) % 2 === (part.phase ?? 1));
+// A routine can change part way through: `old` holds what it was, each up to and including its last day.
+export const partOn = (part, d) => part.old?.find(o => d <= o.to) || part;
+export function meetsOn(part, term, d) { const p = partOn(part, d); return (p.days || []).includes(dow(d)) && isClassDay(term, d) && (p.every !== 2 || classWeek(term, d) % 2 === (p.phase ?? 1)); }
+const when = p => ({ days: [...(p.days || [])].sort(), every: p.every === 2 ? 2 : 1, phase: p.phase === 0 ? 0 : 1, ...(p.times && { times: p.times }) });
+const alike = (a, b) => JSON.stringify([a.days, a.every, a.every === 2 && a.phase, a.times || {}]) === JSON.stringify([b.days, b.every, b.every === 2 && b.phase, b.times || {}]);
+// `before` is the course's parts as they were. With a date, the weeks before it keep them; without one, the edit corrects the routine.
+export function stampParts(before, parts, from) {
+  for (const p of parts) {
+    const b = before.find(x => x.id === p.id), was = b?.old; if (was) p.old = structuredClone(was); else delete p.old;
+    if (!from) continue;
+    const last = addDays(from, -1), then = b ? when(partOn(b, last)) : { days: [], every: 1, phase: 1 }; if (alike(then, when(p))) continue;
+    p.old = [...(was || []).filter(o => o.to < last).map(o => structuredClone(o)), { to: last, ...structuredClone(then) }];
+  }
+}
+// Marks on a day the routine does not have, each with the unmarked class of that week it can move to.
+export function strays(state, course, until) {
+  const known = new Set(state.log.map(r => r.id)), out = [];
+  for (const r of state.log.filter(r => r.course === course.id && !r.extra && r.by !== 'cr').sort((a, b) => a.date < b.date ? -1 : 1)) {
+    const part = course.parts.find(p => p.id === r.part); if (!part || meetsOn(part, state.term, r.date)) continue;
+    const monday = mondayOf(r.date), open = [];
+    for (let i = 0; i < 7; i++) { const d = addDays(monday, i); if (d <= until) for (const p of course.parts) if (meetsOn(p, state.term, d) && !known.has(keyOf(d, course.id, p.id))) open.push({ date: d, part: p, id: keyOf(d, course.id, p.id) }); }
+    const far = o => Math.abs(daysBetween(o.date, r.date)) * 2 + (o.part.id === part.id ? 0 : 1), to = open.sort((a, b) => far(a) - far(b))[0];
+    if (to) { known.add(to.id); out.push({ record: r, to }); }
+  }
+  return out;
+}
+export function moveMarks(log, moves) { const at = new Map(moves.map(m => [m.record.id, m.to])); return log.map(r => { const to = at.get(r.id); return to ? { ...r, id: to.id, date: to.date, part: to.part.id } : r; }); }
 
 export const keyOf = (date, course, part) => `${date}/${course}/${part}`;
 export function scheduleOn(state, d) {
   const out = [];
-  for (const c of state.courses) for (const p of c.parts) if (meetsOn(p, state.term, d)) out.push({ course: c, part: p, id: keyOf(d, c.id, p.id), time: p.times?.[dow(d)] || '' });
+  for (const c of state.courses) for (const p of c.parts) if (meetsOn(p, state.term, d)) out.push({ course: c, part: p, id: keyOf(d, c.id, p.id), time: partOn(p, d).times?.[dow(d)] || '' });
   return out.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0);
 }
 // Classes on the routine that have passed without being marked.

@@ -1,6 +1,6 @@
 // Bringing two copies of the same record together, and laying the CR's section notes over a student's own record.
 // Nothing here touches the network or the page, so all of it can be tested.
-import { keyOf, scheduleOn } from './calendar.js';
+import { keyOf, scheduleOn, stampParts } from './calendar.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Three-way: `base` is what both copies last agreed on. A change on one side wins; if both changed, `mine` wins.
@@ -52,11 +52,14 @@ export function sectionExtras(state, notes, date = null) {
   }
   return out;
 }
-// Takes class days, times and rooms from the CR's copy of a course. The student's own counts stay.
-export function takeDays(mine, theirs) {
+// Takes class days, times and rooms from the CR's copy of a course. The student's own counts stay, and so do the weeks before `from`.
+export function takeDays(mine, theirs, from = null) {
+  const before = structuredClone(mine.parts); copyDays(mine, theirs); stampParts(before, mine.parts, before.some(p => p.days.length) ? from : null);
+}
+function copyDays(mine, theirs) {
   if (theirs.parts.length > 1 && mine.parts.length === 1) { // the CR has it as two labs
-    const [first, ...rest] = theirs.parts, { id, base } = mine.parts[0], { base: _, ...days } = first;
-    mine.parts = [{ ...days, id, ...(base && { base }) }, ...rest.map(({ base: _, ...p }, i) => ({ ...p, id: p.id === id ? `p${i + 2}` : p.id }))]; return;
+    const [first, ...rest] = theirs.parts, { id, base } = mine.parts[0], { base: _, old: __, ...days } = first;
+    mine.parts = [{ ...days, id, ...(base && { base }) }, ...rest.map(({ base: _, old: __, ...p }, i) => ({ ...p, id: p.id === id ? `p${i + 2}` : p.id }))]; return;
   }
   for (const p of theirs.parts) {
     const q = mine.parts.find(x => (x.name || '') === (p.name || '')) || (mine.parts.length === 1 && theirs.parts.length === 1 && mine.parts[0]); if (!q) continue;

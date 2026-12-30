@@ -75,8 +75,8 @@ async function share() {
 async function takeRoutine() {
   let r; try { r = await unpack(C.section.routine); } catch { return toast('The routine could not be read. Ask the CR to post it again.'); }
   const days = r.courses.map(c => [c, state.courses.find(x => codeKey(x) === codeKey(c))]), found = days.filter(([, x]) => x), extra = days.filter(([, x]) => !x).map(([c]) => c);
-  dialog('Use the CR’s routine?', [h('p', null, `The class days, times and rooms of ${plural(found.length, 'course')} are replaced by the CR’s. Your attendance and marks stay.`), extra.length > 0 && h('p', null, `Added to your courses: ${extra.map(codeOf).join(', ')}.`)], [['Cancel', null, 'plain'], ['Use it', () => act('Routine updated', () => {
-    for (const [c, mine] of found) takeDays(mine, c);
+  dialog('Use the CR’s routine?', [h('p', null, `The class days, times and rooms of ${plural(found.length, 'course')} are replaced by the CR’s from today. Earlier weeks, your attendance and marks stay.`), extra.length > 0 && h('p', null, `Added to your courses: ${extra.map(codeOf).join(', ')}.`)], [['Cancel', null, 'plain'], ['Use it', () => act('Routine updated', () => {
+    for (const [c, mine] of found) takeDays(mine, c, K.today() > state.term.start ? K.today() : null);
     state.courses.push(...extra);
   })]]);
 }
