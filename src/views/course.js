@@ -1,11 +1,10 @@
-import { state, save } from '../store.js';
+import { state, save, markOf, marksFor, remark } from '../store.js';
 import { h, fill, rail, verdict, codeOf, fix, number, select, plural, icon, toast } from '../ui.js';
 import { act, att, forecast, go, refresh, shareFor } from '../app.js';
 import { standing, needs, projected, gradeOf, showPct, attShare, tooHigh, cut, GRADES, POINTS } from '../calc.js';
-import { keyOf, longDate, meetsOn, shortDate, DAYS } from '../calendar.js';
+import { fits, keyOf, longDate, shortDate, slotOf, DAYS } from '../calendar.js';
 import { strayMarks } from './routine.js';
 
-const NAMES = { present: 'Present', late: 'Late', absent: 'Absent', cancelled: 'Not held' };
 let best = false, tryRate = null, tryFor = null;
 
 function advice(a, R) {
@@ -21,14 +20,14 @@ function advice(a, R) {
 function attendancePanel(c) {
   const a = att(c), R = state.rules, w = c.scheme.find(s => s.kind === 'att')?.weight || 0, split = a.parts.length > 1;
   const cols = split ? [...a.parts, { ...a, name: 'Together' }] : [a];
-  const rows = [['Held', 'held'], ['Attended', 'attended'], ['Percentage', x => showPct(x.attended, x.held)], ['Late', 'lates'], ['Not held', 'cancelled'], ['Still to come', 'left'], ['Total this semester', 'total']];
+  const rows = [['Held', 'held'], ['Attended', 'attended'], ['Percentage', x => showPct(x.attended, x.held)], ['Late', 'lates'], ['Not held', 'cancelled'], ['Not my turn', 'turns'], ['Still to come', 'left'], ['Total this semester', 'total']];
   let miss = Math.max(0, Math.min(a.left, a.missSafe)); const said = h('p', { class: 'result', 'aria-live': 'polite' });
   const show = () => { const at = a.attended + a.left - miss, hd = a.held + a.left, p = showPct(at, hd); fill(said, h('b', null, p), ` at the end${w ? `, ${fix(attShare(at, hd, R) * w)} of ${w} attendance marks` : ''}. `, at * 100 >= R.barred * hd ? 'You can sit the final.' : `Below ${R.barred}%, so you could be barred from the final.`); };
   show();
   return h('section', { id: 'attendance', class: 'panel' }, h('h2', null, 'Attendance'),
     h('div', { class: `standing s-${a.state}` }, h('p', { class: 'figure' }, h('b', null, showPct(a.attended, a.held)), h('span', null, verdict(a, R))), rail(a, R, true)),
     h('p', null, advice(a, R)),
-    a.held + a.left > 0 && [h('table', { class: 'grid facts' }, split && h('thead', null, h('tr', null, h('td'), cols.map(p => h('th', { scope: 'col' }, p.name || 'Main')))), h('tbody', null, rows.filter(([, k]) => !['lates', 'cancelled'].includes(k) || a[k]).map(([t, k]) => h('tr', null, h('th', { scope: 'row' }, t), cols.map(p => h('td', null, typeof k === 'function' ? k(p) : fix(p[k])))))))],
+    a.held + a.left > 0 && [h('table', { class: 'grid facts' }, split && h('thead', null, h('tr', null, h('td'), cols.map(p => h('th', { scope: 'col' }, p.name || 'Main')))), h('tbody', null, rows.filter(([, k]) => !['lates', 'cancelled', 'turns'].includes(k) || a[k]).map(([t, k]) => h('tr', null, h('th', { scope: 'row' }, t), cols.map(p => h('td', null, typeof k === 'function' ? k(p) : fix(p[k])))))))],
     a.left > 0 && h('div', { class: 'try' }, h('label', { for: 'miss' }, 'If I miss ', h('output', { id: 'missn' }, miss), ` of the ${a.left} left`), h('input', { id: 'miss', type: 'range', min: 0, max: a.left, value: miss, oninput: e => { miss = Number(e.target.value); document.getElementById('missn').textContent = miss; show(); } }), said));
 }
 
@@ -87,7 +86,7 @@ function gradesPanel(c, body) {
 function recordPanel(c) {
   const log = state.log.filter(r => r.course === c.id).sort((a, b) => a.date < b.date ? 1 : -1), base = c.parts.filter(p => p.base);
   return h('section', { id: 'record', class: 'panel' }, h('h2', null, 'Class record'), strayMarks(c),
-    log.length ? h('table', { class: 'grid record' }, h('thead', null, h('tr', null, ['Date', 'Marked as', ''].map(t => h('th', { scope: 'col' }, t)))), h('tbody', null, log.map(r => { const part = c.parts.find(p => p.id === r.part), note = [r.extra && 'extra class', r.count > 1 && `counts as ${r.count}`, !r.extra && part.days.length > 0 && !meetsOn(part, state.term, r.date) && 'not on your routine'].filter(Boolean).join(', '); return h('tr', { class: `r-${r.status}` }, h('th', { scope: 'row' }, `${DAYS[new Date(`${r.date}T12:00`).getDay()].slice(0, 3)} ${shortDate(r.date)}`, note && h('small', null, note)), h('td', null, select(r.status, Object.entries(NAMES), v => act('Record changed', () => { r.status = v; }), { 'aria-label': `Attendance on ${longDate(r.date)}` }), c.parts.length > 1 && select(r.part, c.parts.map(p => [p.id, p.name || 'Main']), v => act('Record changed', () => { const to = keyOf(r.date, c.id, v); if (!r.extra && r.id === keyOf(r.date, c.id, r.part)) { if (state.log.some(x => x.id === to)) { toast(`${c.parts.find(p => p.id === v).name} is already marked on that day.`); refresh(); return false; } r.id = to; } r.part = v; }), { 'aria-label': `Lab on ${longDate(r.date)}` })), h('td', null, h('button', { type: 'button', class: 'link', onclick: () => act('Record removed', () => { state.log = state.log.filter(x => x !== r); }) }, 'Remove'))); }))) : h('p', null, 'Classes you mark on the Today page are listed here.'),
+    log.length ? h('table', { class: 'grid record' }, h('thead', null, h('tr', null, ['Date', 'Marked as', ''].map(t => h('th', { scope: 'col' }, t)))), h('tbody', null, log.map(r => { const part = c.parts.find(p => p.id === r.part), note = [r.extra && 'extra class', r.count > 1 && `counts as ${r.count}`, slotOf(r.id) === 2 && 'second class', !r.extra && part.days.length > 0 && !fits(part, state.term, r) && 'not on your routine'].filter(Boolean).join(', '); return h('tr', { class: `r-${markOf(r)}` }, h('th', { scope: 'row' }, `${DAYS[new Date(`${r.date}T12:00`).getDay()].slice(0, 3)} ${shortDate(r.date)}`, note && h('small', null, note)), h('td', null, select(markOf(r), marksFor(c), v => act('Record changed', () => { remark(r, v); }), { 'aria-label': `Attendance on ${longDate(r.date)}` }), c.parts.length > 1 && select(r.part, c.parts.map(p => [p.id, p.name || 'Main']), v => act('Record changed', () => { const n = slotOf(r.id), to = keyOf(r.date, c.id, v, n); if (!r.extra && r.id === keyOf(r.date, c.id, r.part, n)) { if (state.log.some(x => x.id === to)) { toast(`${c.parts.find(p => p.id === v).name} is already marked on that day.`); refresh(); return false; } r.id = to; } r.part = v; }), { 'aria-label': `Lab on ${longDate(r.date)}` })), h('td', null, h('button', { type: 'button', class: 'link', onclick: () => act('Record removed', () => { state.log = state.log.filter(x => x !== r); }) }, 'Remove'))); }))) : h('p', null, 'Classes you mark on the Today page are listed here.'),
     base.length > 0 && h('p', { class: 'muted' }, `Also counted: ${base.map(p => `${fix(p.base.attended)} of ${p.base.held}${c.parts.length > 1 ? ` in ${p.name}` : ''}`).join(' and ')} from before you started using the tracker. `, h('a', { href: `#/edit/${c.id}` }, 'Change')));
 }
 

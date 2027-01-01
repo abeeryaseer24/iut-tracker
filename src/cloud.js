@@ -98,7 +98,7 @@ const list = t => { try { const v = JSON.parse(t); return Array.isArray(v) ? v.f
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', isDate = d => /^\d{4}-\d\d-\d\d$/.test(d);
 function hold(code, d) {
   section = { code, owner: str(d.owner, 128), name: str(d.name, 60), routine: str(d.routine, 6e4),
-    notes: list(d.notes).filter(n => isDate(n.date) && ['off', 'extra'].includes(n.kind) && /^[\w-]{1,24}$/.test(n.id)).map(n => ({ id: n.id, date: n.date, course: str(n.course, 90), part: str(n.part, 30), kind: n.kind, count: Math.min(4, Math.max(1, Math.round(Number(n.count)) || 1)) })),
+    notes: list(d.notes).filter(n => isDate(n.date) && ['off', 'extra'].includes(n.kind) && /^[\w-]{1,24}$/.test(n.id)).map(n => ({ id: n.id, date: n.date, course: str(n.course, 90), part: str(n.part, 30), kind: n.kind, count: Math.min(4, Math.max(1, Math.round(Number(n.count)) || 1)), ...(n.slot === 2 && { slot: 2 }) })),
     dates: list(d.dates).filter(n => isDate(n.date) && /^[\w-]{1,24}$/.test(n.id)).map(n => ({ id: n.id, date: n.date, course: str(n.course, 90), text: str(n.text, 80) })) };
   put(SECTION, section);
 }

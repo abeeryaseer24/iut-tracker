@@ -1,7 +1,7 @@
 // Shared between pages: the current state, moving around, and the marking actions.
-import { state, save, snapshot, restore } from './store.js';
+import { state, save, snapshot, restore, markOf, asMark, remark } from './store.js';
 import { attendance, standing, projected, gradeOf, POINTS } from './calc.js';
-import { keyOf, today } from './calendar.js';
+import { keyOf, partIn, today } from './calendar.js';
 import { toast } from './ui.js';
 
 let draw = () => {};
@@ -16,15 +16,15 @@ export function act(message, change) {
   save(); refresh();
   if (message) toast(message, () => { restore(before); refresh(); });
 }
-export const att = course => attendance(course, state.log, state.term.weeks, state.rules, ended());
+export const att = course => attendance(course, state.log, state.term.weeks, state.rules, ended(), state.term);
 
 export function setMark(date, course, part, status, id = keyOf(date, course.id, part.id)) {
   const old = state.log.find(r => r.id === id);
   act(null, () => {
     if (old) delete old.by;
-    if (old && (!status || old.status === status)) state.log.splice(state.log.indexOf(old), 1);
-    else if (old) old.status = status;
-    else state.log.push({ id, date, course: course.id, part: part.id, status, count: part.count || 1, ...(id.split('/')[2] !== part.id && { extra: true }) });
+    if (old && (!status || markOf(old) === status)) state.log.splice(state.log.indexOf(old), 1);
+    else if (old) remark(old, status);
+    else state.log.push({ id, date, course: course.id, part: part.id, ...asMark(status), count: part.count || 1, ...(partIn(id) !== part.id && { extra: true }) });
   });
 }
 

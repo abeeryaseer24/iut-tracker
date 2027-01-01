@@ -46,14 +46,19 @@ export const countWeeks = term => { let n = 0; for (let m = mondayOf(term.start)
 // A routine can change part way through: `old` holds what it was, each up to and including its last day.
 export const partOn = (part, d) => part.old?.find(o => d <= o.to) || part;
 export function meetsOn(part, term, d) { const p = partOn(part, d); return (p.days || []).includes(dow(d)) && isClassDay(term, d) && (p.every !== 2 || classWeek(term, d) % 2 === (p.phase ?? 1)); }
-const when = p => ({ days: [...(p.days || [])].sort(), every: p.every === 2 ? 2 : 1, phase: p.phase === 0 ? 0 : 1, ...(p.times && { times: p.times }) });
-const alike = (a, b) => JSON.stringify([a.days, a.every, a.every === 2 && a.phase, a.times || {}]) === JSON.stringify([b.days, b.every, b.every === 2 && b.phase, b.times || {}]);
+// Some sections have a course twice in a day, often with two teachers. `double` lists those days; each class is marked by itself.
+const slotsOn = (part, term, d) => meetsOn(part, term, d) ? partOn(part, d).double?.includes(dow(d)) ? 2 : 1 : 0;
+export const slotOf = id => id.endsWith('~2') ? 2 : 1;
+export const partIn = id => (id.split('/')[2] || '').split('~')[0];
+export const fits = (part, term, r) => slotOf(r.id) <= slotsOn(part, term, r.date);
+const when = p => ({ perWeek: p.perWeek ?? 1, ...(p.double?.length && { double: [...p.double].sort() }), ...(p.second && { second: p.second }), days: [...(p.days || [])].sort(), every: p.every === 2 ? 2 : 1, phase: p.phase === 0 ? 0 : 1, ...(p.times && { times: p.times }) });
+const alike = (a, b) => JSON.stringify([a.days, a.every, a.every === 2 && a.phase, a.times || {}, a.double || [], a.second || {}]) === JSON.stringify([b.days, b.every, b.every === 2 && b.phase, b.times || {}, b.double || [], b.second || {}]);
 // `before` is the course's parts as they were. With a date, the weeks before it keep them; without one, the edit corrects the routine.
 export function stampParts(before, parts, from) {
   for (const p of parts) {
     const b = before.find(x => x.id === p.id), was = b?.old; if (was) p.old = structuredClone(was); else delete p.old;
     if (!from) continue;
-    const last = addDays(from, -1), then = b ? when(partOn(b, last)) : { days: [], every: 1, phase: 1 }; if (alike(then, when(p))) continue;
+    const last = addDays(from, -1), then = b ? when(partOn(b, last)) : { perWeek: 0, days: [], every: 1, phase: 1 }; if (alike(then, when(p))) continue;
     p.old = [...(was || []).filter(o => o.to < last).map(o => structuredClone(o)), { to: last, ...structuredClone(then) }];
   }
 }
@@ -61,9 +66,9 @@ export function stampParts(before, parts, from) {
 export function strays(state, course, until) {
   const known = new Set(state.log.map(r => r.id)), out = [];
   for (const r of state.log.filter(r => r.course === course.id && !r.extra && r.by !== 'cr').sort((a, b) => a.date < b.date ? -1 : 1)) {
-    const part = course.parts.find(p => p.id === r.part); if (!part || meetsOn(part, state.term, r.date)) continue;
+    const part = course.parts.find(p => p.id === r.part); if (!part || fits(part, state.term, r)) continue;
     const monday = mondayOf(r.date), open = [];
-    for (let i = 0; i < 7; i++) { const d = addDays(monday, i); if (d <= until) for (const p of course.parts) if (meetsOn(p, state.term, d) && !known.has(keyOf(d, course.id, p.id))) open.push({ date: d, part: p, id: keyOf(d, course.id, p.id) }); }
+    for (let i = 0; i < 7; i++) { const d = addDays(monday, i); if (d <= until) for (const p of course.parts) for (let n = 1; n <= slotsOn(p, state.term, d); n++) { const id = keyOf(d, course.id, p.id, n); if (!known.has(id)) open.push({ date: d, part: p, id }); } }
     const far = o => Math.abs(daysBetween(o.date, r.date)) * 2 + (o.part.id === part.id ? 0 : 1), to = open.sort((a, b) => far(a) - far(b))[0];
     if (to) { known.add(to.id); out.push({ record: r, to }); }
   }
@@ -71,10 +76,10 @@ export function strays(state, course, until) {
 }
 export function moveMarks(log, moves) { const at = new Map(moves.map(m => [m.record.id, m.to])); return log.map(r => { const to = at.get(r.id); return to ? { ...r, id: to.id, date: to.date, part: to.part.id } : r; }); }
 
-export const keyOf = (date, course, part) => `${date}/${course}/${part}`;
+export const keyOf = (date, course, part, slot = 1) => `${date}/${course}/${part}${slot === 2 ? '~2' : ''}`;
 export function scheduleOn(state, d) {
   const out = [];
-  for (const c of state.courses) for (const p of c.parts) if (meetsOn(p, state.term, d)) out.push({ course: c, part: p, id: keyOf(d, c.id, p.id), time: partOn(p, d).times?.[dow(d)] || '' });
+  for (const c of state.courses) for (const p of c.parts) for (let n = 1, all = slotsOn(p, state.term, d); n <= all; n++) out.push({ course: c, part: p, id: keyOf(d, c.id, p.id, n), ...(all > 1 && { slot: n }), time: partOn(p, d)[n === 2 ? 'second' : 'times']?.[dow(d)] || '' });
   return out.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0);
 }
 // Classes on the routine that have passed without being marked.
@@ -107,6 +112,18 @@ export function weekAhead(term, from) {
   return null;
 }
 export function nextOn(part, term, from) { for (let d = from < term.start ? term.start : from; d <= term.end; d = addDays(d, 1)) if (meetsOn(part, term, d)) return d; return null; }
+
+// The lab on `date` is another group's: from that week on, this student's weeks are the other ones.
+export function swapWeeks(course, part, term, date) {
+  const before = structuredClone(course.parts), odd = classWeek(term, date) % 2, pair = course.parts.length === 2 && course.parts.every(p => p.every === 2) && course.parts[0].phase !== course.parts[1].phase;
+  for (const p of pair ? course.parts : [part]) {
+    if (p.every !== 2) { const d = dow(date), twice = p.double?.includes(d); p.every = 2; p.days = [d]; if (twice) p.double = [d]; else { delete p.double; delete p.second; } p.perWeek = twice ? 2 : 1; delete p.total; p.phase = 1 - odd; }
+    else p.phase = 1 - (p.phase ?? 1);
+  }
+  const from = mondayOf(date); stampParts(before, course.parts, from > term.start ? from : null);
+}
+// Class weeks wholly over by `d`, for counting what an earlier routine held.
+export function weeksBy(term, d) { let n = 0; for (let m = mondayOf(term.start); addDays(m, 4) <= d && m <= term.end; m = addDays(m, 7)) if ([0, 1, 2, 3, 4].some(i => { const x = addDays(m, i); return x >= term.start && x <= term.end && !breakOn(term, x); })) n++; return n; }
 
 // An evening reminder on class days, as a file any phone calendar can open.
 export function reminderFile(state, time = '20:00', url = '') {

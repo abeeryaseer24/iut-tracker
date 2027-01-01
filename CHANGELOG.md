@@ -1,5 +1,11 @@
 # Changes
 
+## 1.4.0, 1 January 2027
+
+- A course can meet twice on one day, for example with two teachers, and each class is marked by itself.
+- Labs have Not my turn, for a week when the lab was held for another group. It can also set which weeks are yours.
+- The number of classes in the semester is right when a routine changes part way.
+
 ## 1.3.0, 30 December 2026
 
 - Edit routine is on the Today, Calendar, Settings and course pages.

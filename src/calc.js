@@ -1,6 +1,8 @@
 // All the sums. Nothing here touches the page, so every rule can be tested.
 // Comparisons use whole numbers (attended x 100 against held x limit), so 94.96% never counts as 95%.
 
+import { weeksBy } from './calendar.js';
+
 export const GRADES = [['A+', 80, 4], ['A', 75, 3.75], ['A-', 70, 3.5], ['B+', 65, 3.25], ['B', 60, 3], ['B-', 55, 2.75], ['C+', 50, 2.5], ['C', 45, 2.25], ['D', 40, 2], ['F', 0, 0]];
 export const POINTS = Object.fromEntries(GRADES.map(([g, , p]) => [g, p]));
 const EPS = 1e-9;
@@ -45,26 +47,32 @@ const VALUE = { present: 1, absent: 0 };
 const worth = (status, late) => status === 'late' ? late : VALUE[status] ?? 0;
 
 // Sittings expected over the semester. A lab every other week meets in half the weeks; in an odd number, the one that starts first gets the extra.
-export const planned = (part, weeks) => part.total ?? Math.round((part.every === 2 ? (part.phase === 0 ? Math.floor : Math.ceil)(weeks / 2) : weeks) * part.perWeek * (part.count || 1));
+export function planned(part, weeks, term) {
+  if (part.total != null) return part.total;
+  if (!term || !part.old?.length) return Math.round((part.every === 2 ? (part.phase === 0 ? Math.floor : Math.ceil)(weeks / 2) : weeks) * part.perWeek * (part.count || 1));
+  const rate = p => (p.perWeek ?? p.days.length) * (p.every === 2 ? .5 : 1); let sum = 0, done = 0; // the routine changed part way: each stretch at its own rate
+  for (const o of part.old) { const w = Math.max(done, Math.min(weeks, weeksBy(term, o.to))); sum += rate(o) * (w - done); done = w; }
+  return Math.round((sum + rate(part) * (weeks - done)) * (part.count || 1));
+}
 
 // Counts for every part (hardware and software labs are separate parts) and for the course as a whole.
-export function attendance(course, log, weeks, rules = DEFAULT_RULES, ended = false) {
+export function attendance(course, log, weeks, rules = DEFAULT_RULES, ended = false, term = null) {
   const late = course.late ?? rules.late;
   const parts = course.parts.map(part => {
     const own = log.filter(r => r.course === course.id && r.part === part.id);
-    let held = part.base?.held || 0, attended = part.base?.attended || 0, cancelled = 0, extra = 0, lates = 0;
+    let held = part.base?.held || 0, attended = part.base?.attended || 0, cancelled = 0, extra = 0, lates = 0, turns = 0;
     for (const r of own) {
       const n = r.count || 1;
-      if (r.status === 'cancelled') { cancelled += n; continue; }
+      if (r.status === 'cancelled') { if (r.turn) turns += n; else cancelled += n; continue; } // neither held nor missed
       held += n; attended += n * worth(r.status, late);
       if (r.status === 'late') lates += n;
       if (r.extra) extra += n;
     }
-    const total = Math.max(held, planned(part, weeks) - cancelled + extra);
-    return { id: part.id, name: part.name, held, attended, cancelled, lates, total, left: ended ? 0 : total - held };
+    const total = Math.max(held, planned(part, weeks, term) - cancelled - turns + extra);
+    return { id: part.id, name: part.name, held, attended, cancelled, turns, lates, total, left: ended ? 0 : total - held };
   });
   const sum = k => parts.reduce((s, p) => s + p[k], 0);
-  const all = { held: sum('held'), attended: sum('attended'), cancelled: sum('cancelled'), lates: sum('lates'), total: sum('total'), left: sum('left') };
+  const all = { held: sum('held'), attended: sum('attended'), cancelled: sum('cancelled'), turns: sum('turns'), lates: sum('lates'), total: sum('total'), left: sum('left') };
   return { parts, ...all, ...outlook(all, rules) };
 }
 

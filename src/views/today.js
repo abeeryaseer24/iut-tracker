@@ -1,5 +1,5 @@
 import { changeSetup } from './setup.js';
-import { state, uid } from '../store.js';
+import { state, uid, MARKS, markOf, marksFor } from '../store.js';
 import { h, icon, dialog, select, verdict, plural, codeOf } from '../ui.js';
 import { act, att, setMark, go, refresh, daysSinceBackup, ended } from '../app.js';
 import * as K from '../calendar.js';
@@ -13,14 +13,22 @@ let day = null; // the date being looked at; null follows the clock
 export const showDay = d => { day = d === K.today() ? null : d; go(''); };
 const move = n => { day = K.addDays(day || K.today(), n); if (day === K.today()) day = null; refresh(); };
 
-const MARKS = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['cancelled', 'Not held']];
-function row({ course, part, id, date, record, time, posted }) {
-  const a = att(course), name = `${codeOf(course)}${part.name ? `, ${part.name}` : ''}`;
+// A lab held for the other group. If it is on the routine, the weeks are probably the wrong way round.
+function notMyTurn(course, part, date, id) {
+  const other = course.parts.find(p => p !== part), pair = other && part.every === 2 && other.every === 2 && part.phase !== other.phase;
+  setMark(date, course, part, 'turn', id);
+  if (!part.days.length || K.partIn(id) !== part.id || !K.meetsOn(part, state.term, date)) return;
+  const swap = () => act('Your weeks are changed', () => { const c = state.courses.find(x => x.id === course.id); state.log = state.log.filter(r => r.id !== id); K.swapWeeks(c, c.parts.find(p => p.id === part.id), state.term, date); });
+  dialog('Not your turn this week', [h('p', null, 'Saved. It does not count as held or missed for you.'), h('p', null, pair ? `Is it ${other.name || 'the other lab'} for you this week instead? Swap them and the following weeks change too.` : part.every === 2 ? 'Is your lab in the other weeks? Swap them and the routine follows your group from now on.' : 'Does your group have this lab every other week? Then the weeks that are not yours stop appearing.')],
+    [['Only this time', null, 'plain'], [part.every === 2 ? 'Swap my weeks' : 'Mine is every other week', swap]]);
+}
+function row({ course, part, id, date, record, time, posted, slot }) {
+  const a = att(course), which = slot === 1 ? 'first class' : slot === 2 || K.slotOf(id) === 2 ? 'second class' : '', name = `${codeOf(course)}${part.name ? `, ${part.name}` : ''}${which ? `, ${which}` : ''}`, marks = marksFor(course);
   return h('li', { class: `klass s-${a.state}` },
     h('div', { class: 'klass-name' }, h('a', { href: `#/course/${course.id}` }, h('strong', null, codeOf(course)), course.code && h('span', null, course.title)),
       (time || part.room) && h('span', { class: 'at' }, [time && K.clock(time), part.room && `Room ${part.room.replace(/^room\s+/i, '')}`].filter(Boolean).join(', ')),
-      (part.name || record?.extra || posted || (part.count > 1)) && h('span', { class: 'muted' }, [part.name, (record?.extra || posted) && 'extra class', part.count > 1 && `counts as ${part.count}`].filter(Boolean).join(', '))),
-    h('div', { class: 'marks', role: 'group', 'aria-label': `Attendance for ${name}` }, MARKS.map(([v, t]) => h('button', { type: 'button', class: `m-${v}`, 'aria-pressed': String(record?.status === v), 'data-focus': `${id}/${v}`, onclick: () => setMark(date, course, part, v, id) }, t))),
+      (part.name || which || record?.extra || posted || (part.count > 1)) && h('span', { class: 'muted' }, [part.name, which, (record?.extra || posted) && 'extra class', part.count > 1 && `counts as ${part.count}`].filter(Boolean).join(', '))),
+    h('div', { class: marks.length > 4 ? 'marks five' : 'marks', role: 'group', 'aria-label': `Attendance for ${name}` }, marks.map(([v, t]) => h('button', { type: 'button', class: `m-${v}`, 'aria-pressed': String(!!record && markOf(record) === v), 'data-focus': `${id}/${v}`, onclick: () => v === 'turn' && !(record && markOf(record) === v) ? notMyTurn(course, part, date, id) : setMark(date, course, part, v, id) }, t))),
     h('p', { class: 'klass-foot' }, a.held ? `${fixed(a.attended)} of ${a.held} attended` : 'Nothing marked yet', a.held + a.left > 0 && a.held > 0 && h('b', null, verdict(a, state.rules)), record?.by === 'cr' && h('span', null, 'Your CR says this was not held'), crButton({ course, part, id, date })));
 }
 const fixed = n => Number.isInteger(n) ? n : n.toFixed(1);

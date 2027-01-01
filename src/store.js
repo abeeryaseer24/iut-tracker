@@ -36,13 +36,14 @@ const list = (v, max = 60) => Array.isArray(v) ? v.slice(0, max).filter(x => x &
 
 export const TASKS = ['Quiz', 'Assignment', 'Lab report', 'Presentation', 'Viva', 'Mid-semester exam', 'Semester final exam', 'Other'];
 export const validTime = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-const timesOf = p => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].filter(d => validTime(p.times?.[d])).map(d => [d, p.times[d]]));
+const timesOf = (p, k = 'times') => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].filter(d => validTime(p[k]?.[d])).map(d => [d, p[k][d]]));
+const twiceOf = p => { const days = daysOf(p), double = daysOf({ days: p.double }).filter(d => days.includes(d)), second = Object.fromEntries(Object.entries(timesOf(p, 'second')).filter(([d]) => double.includes(Number(d)))); return { ...(double.length && { double }), ...(Object.keys(second).length && { second }) }; };
 const daysOf = p => Array.isArray(p.days) ? [...new Set(p.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))] : [];
 export function cleanPart(p = {}) {
-  const times = timesOf(p), old = list(p.old, 20).filter(o => validDate(o?.to)).sort((a, b) => a.to < b.to ? -1 : 1).map(o => ({ to: o.to, days: daysOf(o), every: o.every === 2 ? 2 : 1, phase: o.phase === 0 ? 0 : 1, ...(Object.keys(timesOf(o)).length && { times: timesOf(o) }) })), room = text(p.room, 30).trim();
+  const times = timesOf(p), old = list(p.old, 20).filter(o => validDate(o?.to)).sort((a, b) => a.to < b.to ? -1 : 1).map(o => ({ to: o.to, perWeek: int(o.perWeek, 0, 14, daysOf(o).length), ...twiceOf(o), days: daysOf(o), every: o.every === 2 ? 2 : 1, phase: o.phase === 0 ? 0 : 1, ...(Object.keys(timesOf(o)).length && { times: timesOf(o) }) })), room = text(p.room, 30).trim();
   const held = num(p.base?.held, 0, 300, 0);
   return { id: id(p.id), name: text(p.name, 30), perWeek: int(p.perWeek, 0, 14, 1), every: p.every === 2 ? 2 : 1, phase: p.phase === 0 ? 0 : 1, count: int(p.count, 1, 4, 1),
-    days: daysOf(p), ...(old.length && { old }),
+    days: daysOf(p), ...twiceOf(p), ...(old.length && { old }),
     ...(Object.keys(times).length && { times }), ...(room && { room }),
     ...(num(p.total, 0, 300, null) != null && { total: int(p.total, 0, 300, 0) }),
     ...(held && { base: { held, attended: num(p.base.attended, 0, held, 0) } }) };
@@ -76,13 +77,19 @@ export function rehome(log, courses) {
   const at = new Map(courses.map(c => [c.id, c.parts]));
   return log.filter(r => r && at.has(r.course)).map(r => at.get(r.course).some(p => p.id === r.part) ? r : { ...r, part: at.get(r.course)[0].id });
 }
+// "Not my turn": the lab was held, for another group. Kept as a class that does not count, with a note of why.
+export const markOf = r => r.turn ? 'turn' : r.status;
+export const asMark = v => v === 'turn' ? { status: 'cancelled', turn: true } : { status: v };
+export const remark = (r, v) => { delete r.turn; return Object.assign(r, asMark(v)); };
+export const MARKS = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['cancelled', 'Not held']];
+export const marksFor = course => course.type === 'lab' ? [...MARKS, ['turn', 'Not my turn']] : MARKS;
 const STATUS = ['present', 'absent', 'late', 'cancelled'];
 export function clean(s) {
   if (!s || typeof s !== 'object' || !isDept(s.profile?.dept)) return null;
   const courses = list(s.courses, 40).map(cleanCourse), log = rehome(list(s.log, 5000), courses);
   const seen = new Set();
   return { v: 1, profile: { name: text(s.profile.name, 40), dept: s.profile.dept, semester: int(s.profile.semester, 1, semestersOf(s.profile.dept), 1), ...cleanSpec(s.profile.dept, s.profile.spec) }, term: cleanTerm(s.term), rules: cleanRules(s.rules), since: validDate(s.since) ? s.since : cleanTerm(s.term).start, courses,
-    log: log.filter(r => validDate(r.date) && STATUS.includes(r.status) && typeof r.id === 'string' && r.id.length < 90 && !seen.has(r.id) && seen.add(r.id)).map(r => ({ id: r.id, date: r.date, course: r.course, part: r.part, status: r.status, count: int(r.count, 1, 4, 1), ...(r.extra && { extra: true }), ...(r.by === 'cr' && { by: 'cr' }) })),
+    log: log.filter(r => validDate(r.date) && STATUS.includes(r.status) && typeof r.id === 'string' && r.id.length < 90 && !seen.has(r.id) && seen.add(r.id)).map(r => ({ id: r.id, date: r.date, course: r.course, part: r.part, status: r.status, count: int(r.count, 1, 4, 1), ...(r.extra && { extra: true }), ...(r.by === 'cr' && { by: 'cr' }), ...(r.turn === true && r.status === 'cancelled' && { turn: true }) })),
     tasks: list(s.tasks, 200).filter(t => validDate(t.date)).map(t => ({ id: id(t.id), date: t.date, kind: TASKS.includes(t.kind) ? t.kind : 'Other', title: text(t.title, 60), course: courses.some(c => c.id === t.course) ? t.course : '', done: t.done === true })),
     past: list(s.past, 12).map(cleanPast), target: num(s.target, 0, 4, ''), saved: num(s.saved, 0, 1e14, 0), ...(/^[a-z2-9]{10}$/.test(s.section) && { section: s.section }) };
 }

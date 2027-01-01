@@ -143,6 +143,7 @@ dialog { background: var(--field); border: 0; padding: 0; width: min(620px, calc
 .over { color: var(--bad); font-weight: 600; margin-top: 4px; }
 .classes > * + .part, .classes > .part + * { margin-top: 16px; } .classes .check { margin: 6px 0; } select.meet { width: auto; max-width: 100%; }
 .reason { max-width: 820px; } .reason input { width: auto; } .stray { margin-top: 14px; padding: 14px 16px; background: var(--warnbg); } .stray .btn { margin-top: 10px; } .moves li { padding: 8px 0; border-bottom: 1px solid var(--line); } .record td select + select { margin-top: 6px; }
+.marks.five { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 600px; } .marks .m-turn[aria-pressed=true] { background: #575d61; border-color: #575d61; } .twice small { display: block; color: var(--soft); } @media (max-width: 620px) { .marks.five { grid-template-columns: repeat(4, minmax(0, 1fr)); } .marks.five .m-turn { grid-column: 1 / -1; margin-top: -1px; min-height: 44px; } }
 main.wrap.legal { max-width: 780px; min-height: 0; margin-block: 24px; } .legal ul { list-style: disc; padding-left: 22px; } .legal li + li { margin-top: 8px; } .legal > * + * { margin-top: 14px; } .legal > h2 { margin-top: 32px; font-size: 22px; } .legal > h2 + * { margin-top: 8px; } .legal a { overflow-wrap: anywhere; } body:has(.legal) { padding: 0 10px; }
 .intro { max-width: 720px; margin: 0 auto; padding: 48px 20px; } .intro > * + * { margin-top: 16px; } .intro ul { list-style: disc; padding-left: 22px; }
 

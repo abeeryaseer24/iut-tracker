@@ -35,7 +35,7 @@ export function applySection(state, notes) {
   for (const n of notes) {
     if (n.kind !== 'off') continue;
     const course = findCourse(state, n.course), part = course && partOf(course, n.part); if (!part) continue;
-    const id = keyOf(n.date, course.id, part.id); if (!scheduleOn(state, n.date).some(s => s.id === id)) continue; // the other half of the section
+    const id = keyOf(n.date, course.id, part.id, n.slot); if (!scheduleOn(state, n.date).some(s => s.id === id)) continue; // the other half of the section
     offs.add(id);
     if (!mine.has(id)) state.log.push({ id, date: n.date, course: course.id, part: part.id, status: 'cancelled', count: part.count || 1, by: 'cr' });
   }
@@ -63,6 +63,6 @@ function copyDays(mine, theirs) {
   }
   for (const p of theirs.parts) {
     const q = mine.parts.find(x => (x.name || '') === (p.name || '')) || (mine.parts.length === 1 && theirs.parts.length === 1 && mine.parts[0]); if (!q) continue;
-    for (const k of ['days', 'perWeek', 'every', 'phase', 'count', 'times', 'room']) if (p[k] === undefined) delete q[k]; else q[k] = structuredClone(p[k]);
+    for (const k of ['days', 'perWeek', 'every', 'phase', 'count', 'times', 'room', 'double', 'second']) if (p[k] === undefined) delete q[k]; else q[k] = structuredClone(p[k]);
   }
 }

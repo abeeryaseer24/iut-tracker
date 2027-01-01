@@ -47,15 +47,15 @@ export function accountPanel() {
 }
 
 // ---- The CR's tools, also used on the Today page -----------------------------
-const onKey = (n, s) => n.date === s.date && n.course === codeKey(s.course) && (n.part || '') === (s.part.name || '');
+const onKey = (n, s) => n.date === s.date && n.course === codeKey(s.course) && (n.part || '') === (s.part.name || '') && (n.slot || 1) === K.slotOf(s.id);
 export const calledOff = s => !!C.section && !!state.section && C.section.notes.some(n => n.kind === 'off' && onKey(n, s));
 export function crButton(s) {
   if (!C.isCR() || !state.section) return null; const off = calledOff(s), extra = s.id.includes('/s') && C.section.notes.find(n => n.kind === 'extra' && s.id.endsWith(`/s${n.id}`));
-  if (s.id.split('/')[2] !== s.part.id && !extra) return null; // the CR's own extra class, not posted
+  if (K.partIn(s.id) !== s.part.id && !extra) return null; // the CR's own extra class, not posted
   const run = (change, done) => async e => { e.currentTarget.disabled = true; if (!await tryIt(() => C.changeSection(change), done)) refresh(); };
   if (extra) return h('button', { type: 'button', class: 'link', onclick: run(n => { n.notes = n.notes.filter(x => x.id !== extra.id); }, 'Extra class taken back') }, 'Take back for the section');
   return h('button', { type: 'button', class: 'link', onclick: off ? run(n => { n.notes = n.notes.filter(x => !(x.kind === 'off' && onKey(x, s))); }, 'The section sees it as held again')
-    : run(n => { if (!n.notes.some(x => x.kind === 'off' && onKey(x, s))) n.notes.push({ id: C.noteId(), date: s.date, course: codeKey(s.course), part: s.part.name || '', kind: 'off' }); }, 'The section will see it as not held') }, off ? 'Held after all, for the section' : 'Not held, for the section');
+    : run(n => { if (!n.notes.some(x => x.kind === 'off' && onKey(x, s))) n.notes.push({ id: C.noteId(), date: s.date, course: codeKey(s.course), part: s.part.name || '', kind: 'off', ...(K.slotOf(s.id) === 2 && { slot: 2 }) }); }, 'The section will see it as not held') }, off ? 'Held after all, for the section' : 'Not held, for the section');
 }
 export const postExtra = (date, course, part) => tryIt(() => C.changeSection(n => { n.notes.push({ id: C.noteId(), date, course: codeKey(course), part: part.name || '', kind: 'extra', count: part.count || 1 }); }), 'Extra class posted to the section');
 
